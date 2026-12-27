@@ -1,0 +1,39 @@
+name: Build EXE and APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  exe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run build:exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Team-Room-exe
+          path: dist/AI-Team-Room.exe
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      - run: npm run build:apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Team-Room-apk
+          path: dist/AI-Team-Room.apk
