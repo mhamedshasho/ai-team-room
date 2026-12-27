@@ -17,7 +17,8 @@ test("the manager can send work back for a revision round", async () => {
     },
   });
   assert.deepEqual(seen, [
-    "claude", "gemini", "chatgpt", "deepseek", "claude", // first round + decision
+    "claude", "gemini", "chatgpt", "deepseek", // group discussion
+    "claude", "chatgpt", "gemini", "deepseek", "claude", // assign, build, photos, review, decision
     "chatgpt", "deepseek", "claude", // revision round + decision
     "claude", // final
   ]);
@@ -35,7 +36,7 @@ test("revision rounds are capped, and unclear decisions stop safely", async () =
       prompt.includes("Decide as manager") ? "REVISE\nStill weak." : `${agent.name} reply`,
   });
   assert.equal(result.extraRounds, 0);
-  assert.equal(result.transcript.length, 6); // no loop, final answer still given
+  assert.equal(result.transcript.length, 10); // no loop, final answer still given
 });
 
 test("manual relay follows the manager's REVISE decision", () => {
@@ -45,7 +46,7 @@ test("manual relay follows the manager's REVISE decision", () => {
   while (!step.done) {
     names.push(step.agent.id);
     const reply =
-      step.kind === "decision" && names.filter((n) => n === "claude").length === 2
+      step.kind === "decision" && names.filter((n) => n === "claude").length === 3
         ? "REVISE\nMake it simpler."
         : step.kind === "decision"
           ? "APPROVED"
@@ -55,7 +56,8 @@ test("manual relay follows the manager's REVISE decision", () => {
     step = outcome.next;
   }
   assert.deepEqual(names, [
-    "claude", "gemini", "chatgpt", "deepseek", "claude",
+    "claude", "gemini", "chatgpt", "deepseek",
+    "claude", "chatgpt", "gemini", "deepseek", "claude",
     "chatgpt", "deepseek", "claude", "claude",
   ]);
 });

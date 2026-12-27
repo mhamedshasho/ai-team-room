@@ -34,10 +34,14 @@ export const TEAM = [
 // reviews it again, up to maxExtraRounds times. Then Claude gives the final
 // answer. This stops weak work from reaching the user unchecked.
 export const INITIAL_WORKFLOW = [
-  { agentId: "claude", kind: "plan", step: "Plan the work for the team. For software, plan the full stack: pages/UI, backend, database, APIs, and deployment." },
-  { agentId: "gemini", kind: "research", step: "Add research, facts, and alternatives for this plan. If the work needs photos or images, generate them now and list each image prompt, size, and alt text for the team." },
-  { agentId: "chatgpt", kind: "build", step: "Build the complete solution using the plan and research above. For software, write the full stack: frontend, backend, database, and APIs, with complete code files and run instructions." },
-  { agentId: "deepseek", kind: "review", step: "Review the solution. List problems and exact fixes." },
+  { agentId: "claude", kind: "discuss", step: "Open the group chat like a real team leader: greet the guys, explain the boss's project in simple words, give your first idea/plan, and ask each teammate by name: what do you think, what do you suggest?" },
+  { agentId: "gemini", kind: "discuss", step: "Reply to Claude and the group like a normal teammate: give your opinion, agree or disagree with reasons, add research/facts, and say which photos/images you will generate. Ask the group a question if something is unclear." },
+  { agentId: "chatgpt", kind: "discuss", step: "Reply to the group like a normal teammate: give your opinion on Claude's and Gemini's ideas, suggest how you will build it full-stack, and ask DeepSeek what to watch out for." },
+  { agentId: "deepseek", kind: "discuss", step: "Reply to the group like a normal teammate: give your honest opinion, point at risks and weak spots in the ideas so far, and suggest how to avoid them." },
+  { agentId: "claude", kind: "assign", step: "Close the discussion like a manager: summarize what the team agreed, decide the final approach, and assign clear tasks by name: who builds what, who makes photos, who reviews. Then tell them to start." },
+  { agentId: "chatgpt", kind: "build", step: "Now build it. Give the complete solution using the team agreement above. For software, write the full stack: frontend, backend, database, and APIs, with complete code files and run instructions. Talk to the group while you hand it over." },
+  { agentId: "gemini", kind: "assets", step: "Your turn: generate/list the photos and images the work needs (exact prompt, size, alt text for each), check the content/research parts, and tell the group what you added or what is still missing." },
+  { agentId: "deepseek", kind: "review", step: "Review the finished work like a tough teammate: list problems, mistakes, and exact fixes, and tell Claude clearly if it is ready or not." },
 ];
 
 export const DECISION_STEP = {
@@ -130,6 +134,9 @@ export function buildPrompt({ agent, step, task, transcript, memorySummary = "",
     "Build on what your teammates already did - refer to them by name when you use, " +
       "agree with, or correct their work. Do not repeat work that is already done, " +
       "and do not contradict a teammate without saying why.",
+    "Talk like a normal person in a WhatsApp group with your team: greet, react, ask " +
+      "questions, give opinions, joke lightly if it fits. Not a formal report. " +
+      "Use the same language as the user's task (if the task is Arabic, talk friendly Arabic; code stays code).",
     "Answer only as yourself. Be clear and practical. Do not pretend to be another teammate.",
   ].join("\n");
 }

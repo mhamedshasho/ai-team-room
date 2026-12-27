@@ -49,6 +49,16 @@
   #officeStatus { font-size: 17px; font-weight: 700; }
   .confetti { position: fixed; top: -10px; width: 10px; height: 16px; z-index: 50; animation: fall 2.6s ease-in forwards; pointer-events: none; }
   @keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .2; } }
+  #room { background: #0b141a; border: 1px solid #1f2c34; border-radius: 18px; padding: 14px; }
+  .wa-msg { max-width: 88%; background: #1f2c34; border-radius: 4px 14px 14px 14px;
+    padding: 10px 14px; margin: 10px 0; white-space: pre-wrap; line-height: 1.55;
+    box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .wa-msg .wa-name { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+  .wa-msg[data-agent="claude"] .wa-name { color: #b39dff; }
+  .wa-msg[data-agent="gemini"] .wa-name { color: #7ab8ff; }
+  .wa-msg[data-agent="chatgpt"] .wa-name { color: #5ee0b8; }
+  .wa-msg[data-agent="deepseek"] .wa-name { color: #8fa8ff; }
+  .wa-msg .wa-time { float: right; font-size: 11px; color: #8696a0; margin: 8px 0 0 12px; }
 </style>
 </head>
 <body>
@@ -103,13 +113,14 @@
   <h2>🏢 The Office</h2>
   <p id="officeStatus">💤 The workers are waiting for your task.</p>
   <div class="progress" id="progress">
-    <span data-kind="plan">📋 Plan</span><span data-kind="research">🔎 Research</span>
-    <span data-kind="build">🔨 Build</span><span data-kind="review">🧐 Review</span>
-    <span data-kind="decision">👔 Decision</span><span data-kind="final">✅ Final work</span>
+    <span data-kind="discuss">💬 نقاش الشباب</span><span data-kind="assign">👔 توزيع الشغل</span>
+    <span data-kind="build">🔨 البناء</span><span data-kind="assets">🎨 الصور</span>
+    <span data-kind="review">🧐 المراجعة</span><span data-kind="decision">✅ القرار</span>
+    <span data-kind="final">🏁 الشغل النهائي</span>
   </div>
   <section class="office" id="office"></section>
 
-  <h2>Room talk</h2>
+  <h2>💬 كروب الشباب — متل الواتساب</h2>
   <section id="room"></section>
   <h2 id="finalTitle" class="hidden">✅ Final work</h2>
   <section id="final" class="final hidden"></section>
@@ -127,10 +138,14 @@
       job:'Finds mistakes and weak points, suggests exact fixes.' },
   ];
   const INITIAL = [
-    { agentId:'claude', kind:'plan', step:'Plan the work for the team.' },
-    { agentId:'gemini', kind:'research', step:'Add research, facts, and alternatives for this plan.' },
-    { agentId:'chatgpt', kind:'build', step:'Build the solution using the plan and research above.' },
-    { agentId:'deepseek', kind:'review', step:'Review the solution. List problems and exact fixes.' },
+    { agentId:'claude', kind:'discuss', step:'Open the group chat: greet the guys, explain the boss project, give your idea, ask each teammate by name what they think and suggest.' },
+    { agentId:'gemini', kind:'discuss', step:'Reply to the group: your opinion, research/facts, which photos you will generate. Agree or disagree with reasons.' },
+    { agentId:'chatgpt', kind:'discuss', step:'Reply to the group: your opinion, how you will build it full-stack, ask DeepSeek what to watch.' },
+    { agentId:'deepseek', kind:'discuss', step:'Reply to the group: honest opinion, risks and weak spots, how to avoid them.' },
+    { agentId:'claude', kind:'assign', step:'Close discussion: summarize agreement, decide approach, assign tasks by name, tell them to start.' },
+    { agentId:'chatgpt', kind:'build', step:'Build the complete solution full-stack with complete code files and run instructions. Hand it to the group.' },
+    { agentId:'gemini', kind:'assets', step:'Generate/list needed photos (prompt, size, alt text), check content, tell the group what you added.' },
+    { agentId:'deepseek', kind:'review', step:'Review the work: problems, mistakes, exact fixes. Tell Claude if ready or not.' },
   ];
   const DECISION = { agentId:'claude', kind:'decision', step:
     'Decide as manager. Start your reply with exactly one word: APPROVED if the work is good enough, ' +
@@ -211,7 +226,9 @@
     ].join('\n');
   }
   const HANDOFFS = {
-    plan: 'Team, here is the plan. Gemini, research first please.',
+    discuss: 'شو رأيكم يا شباب؟',
+    assign: 'اتفقنا. يلا بلّشوا يا شباب 💪',
+    assets: 'الصور جاهزة يا شباب 🎨',
     research: 'ChatGPT, here is the research. Build it please.',
     build: 'DeepSeek, I built it. Review it please.',
     review: 'Claude, here is my review.',
@@ -268,8 +285,12 @@
   }
   function addMessage(m) {
     const div = document.createElement('div');
-    div.className = 'msg';
-    div.innerHTML = `<b>${esc(m.name)} - ${esc(m.role)}</b>\n${esc(m.text)}`;
+    div.className = 'wa-msg';
+    div.dataset.agent = m.agentId || '';
+    const time = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+    div.innerHTML = '<div class="wa-name">' + (FACES[m.agentId] || '') + ' ' + esc(m.name) +
+      ' · ' + esc(m.role) + '</div>' + esc(m.text) +
+      '<span class="wa-time">' + time + ' ✓✓</span>';
     $('room').appendChild(div);
     div.scrollIntoView({ behavior:'smooth', block:'nearest' });
   }
@@ -286,7 +307,7 @@
       chatgpt:'OK boss 👍 I will build it full-stack: frontend, backend, database.', deepseek:'OK boss 👍 I will review it hard.' };
     for (const a of TEAM) {
       setWorker(a.id, 'ok', ACKS[a.id]);
-      addMessage({ name: a.name, role: a.role, text: ACKS[a.id] });
+      addMessage({ agentId: a.id, name: a.name, role: a.role, text: ACKS[a.id] });
     }
     $('office').scrollIntoView({ behavior:'smooth', block:'center' });
   }

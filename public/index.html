@@ -60,6 +60,16 @@
   .confetti { position: fixed; top: -10px; width: 10px; height: 16px; z-index: 50;
     animation: fall 2.6s ease-in forwards; pointer-events: none; }
   @keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .2; } }
+  #room { background: #0b141a; border: 1px solid #1f2c34; border-radius: 18px; padding: 14px; }
+  .wa-msg { max-width: 88%; background: #1f2c34; border-radius: 4px 14px 14px 14px;
+    padding: 10px 14px; margin: 10px 0; white-space: pre-wrap; line-height: 1.55;
+    box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .wa-msg .wa-name { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+  .wa-msg[data-agent="claude"] .wa-name { color: #b39dff; }
+  .wa-msg[data-agent="gemini"] .wa-name { color: #7ab8ff; }
+  .wa-msg[data-agent="chatgpt"] .wa-name { color: #5ee0b8; }
+  .wa-msg[data-agent="deepseek"] .wa-name { color: #8fa8ff; }
+  .wa-msg .wa-time { float: right; font-size: 11px; color: #8696a0; margin: 8px 0 0 12px; }
 </style>
 </head>
 <body>
@@ -108,13 +118,14 @@
   <h2>🏢 The Office</h2>
   <p id="officeStatus">💤 The workers are waiting for your task.</p>
   <div class="progress" id="progress">
-    <span data-kind="plan">📋 Plan</span><span data-kind="research">🔎 Research</span>
-    <span data-kind="build">🔨 Build</span><span data-kind="review">🧐 Review</span>
-    <span data-kind="decision">👔 Decision</span><span data-kind="final">✅ Final work</span>
+    <span data-kind="discuss">💬 نقاش الشباب</span><span data-kind="assign">👔 توزيع الشغل</span>
+    <span data-kind="build">🔨 البناء</span><span data-kind="assets">🎨 الصور</span>
+    <span data-kind="review">🧐 المراجعة</span><span data-kind="decision">✅ القرار</span>
+    <span data-kind="final">🏁 الشغل النهائي</span>
   </div>
   <section class="office" id="office"></section>
 
-  <h2>Room talk</h2>
+  <h2>💬 كروب الشباب — متل الواتساب</h2>
   <section id="room"></section>
   <h2 id="finalTitle" class="hidden">✅ Final work</h2>
   <section id="final" class="final hidden"></section>
@@ -161,7 +172,9 @@
   }
 
   const HANDOFFS = {
-    plan: 'Team, here is the plan. Gemini, research first please.',
+    discuss: 'شو رأيكم يا شباب؟',
+    assign: 'اتفقنا. يلا بلّشوا يا شباب 💪',
+    assets: 'الصور جاهزة يا شباب 🎨',
     research: 'ChatGPT, here is the research. Build it please.',
     build: 'DeepSeek, I built it. Review it please.',
     review: 'Claude, here is my review.',
@@ -228,8 +241,12 @@
 
   function addMessage(m) {
     const div = document.createElement('div');
-    div.className = 'msg';
-    div.innerHTML = `<b>${esc(m.name)} - ${esc(m.role)}</b>\n${esc(m.text)}`;
+    div.className = 'wa-msg';
+    div.dataset.agent = m.agentId || '';
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    div.innerHTML = '<div class="wa-name">' + (FACES[m.agentId] || '') + ' ' + esc(m.name) +
+      ' · ' + esc(m.role) + '</div>' + esc(m.text) +
+      '<span class="wa-time">' + time + ' ✓✓</span>';
     $('room').appendChild(div);
     div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -273,7 +290,7 @@
         } else if (event.type === 'ack') {
           if (first) { $('room').innerHTML = ''; first = false; }
           setWorker(event.agentId, 'ok', event.text);
-          addMessage({ name: event.name, role: event.role, text: event.text });
+          addMessage({ agentId: event.agentId, name: event.name, role: event.role, text: event.text });
           await new Promise(r => setTimeout(r, 450));
         } else if (event.type === 'working') {
           setWorker(event.agentId, 'working', 'Working on it… ' + event.step);
@@ -321,7 +338,7 @@
     $('room').innerHTML = '';
     for (const a of team) {
       setWorker(a.id, 'ok', 'OK boss 👍');
-      addMessage({ name: a.name, role: a.role, text: 'OK boss 👍' });
+      addMessage({ agentId: a.id, name: a.name, role: a.role, text: 'OK boss 👍' });
       await new Promise(r => setTimeout(r, 350));
     }
     const res = await fetch('/api/manual/start', {

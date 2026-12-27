@@ -11,20 +11,24 @@ export function createMockAsk() {
         ?.split(/\n\n(?:SKILL TO FOLLOW|WHAT EACH TEAMMATE)/)[0] ?? "";
     const replies = {
       claude: [
-        `Plan for: "${task}". 1) Gemini checks the facts and options. 2) ChatGPT builds the first version. 3) DeepSeek reviews it. 4) I decide: approve, or send it back for revision.`,
-        "APPROVED (demo): DeepSeek's points are small enough to fix in the final answer.",
-        `Final answer (demo): the team planned, researched, built, reviewed, and approved "${task}". Connect the real websites to get a real result.`,
+        `يا شباب 👋 المدير طلب: "${task}". رأيي نعملها هيك خطوة خطوة. Gemini شو رأيك؟ ChatGPT بتقدر تبنيها؟ DeepSeek انتبهلنا على الأخطاء.`,
+        "تمام، اتفقنا يا شباب. ChatGPT انت بتبني، Gemini الصور والبحث عليك، DeepSeek بتراجع. يلا بلّشوا 💪",
+        "APPROVED (demo): الشغل منيح، النقاط الصغيرة بنصلحها بالنهائي.",
+        `Final answer (demo): الفريق تناقش وبنى وراجع ووافق على "${task}". وصّل المواقع الحقيقية لتاخد نتيجة حقيقية.`,
       ],
       gemini: [
-        "Research (demo): here are the main options, the important facts, and what we are still unsure about.",
+        "أنا معك Claude 👍 بحثت بسرعة: هي أهم النقاط والخيارات، والصور أنا بجهزها. ChatGPT شو بدك مقاسات؟",
+        "خلصت الصور والمحتوى يا شباب 🎨 هي قائمة الصور مع البرومبت والمقاس والنص البديل لكل صورة.",
       ],
       chatgpt: [
-        "Build (demo): here is the first complete version, following Claude's plan and Gemini's research.",
-        "Revision (demo): here is the complete improved version, fixing what DeepSeek and Claude named.",
+        "فكرة حلوة يا شباب، أنا ببنيها full-stack: واجهة وباك إند وداتابيز. DeepSeek ركّزلي على الحالات الصعبة لو سمحت.",
+        "خلصت البناء يا شباب 💻 هي النسخة الكاملة حسب اتفاقنا. DeepSeek راجعها وقلي شو لقيت.",
+        "صلّحت كل شي قال عليه DeepSeek وClaude، هي النسخة الكاملة المحسّنة.",
       ],
       deepseek: [
-        "Review (demo): I found weak points to fix - missing cases, unclear steps, and one likely mistake.",
-        "Re-review (demo): the important problems are fixed. Only small polish is left.",
+        "انتبهوا يا شباب 🧐 في كم نقطة خطر لازم نتفاداها من الأول، وبعد البناء براجع كل شي.",
+        "راجعت الشغل: في كم نقطة ضعف لازم تتصلح، وهي الإصلاحات بالضبط. Claude القرار إلك.",
+        "راجعت النسخة المعدّلة: المشاكل المهمة تصلحت، ضل بس لمسات صغيرة.",
       ],
     };
     const reply = replies[agent.id];
