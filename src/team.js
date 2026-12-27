@@ -101,7 +101,7 @@ export function whoDidWhat(transcript) {
   }).join("\n");
 }
 
-export function buildPrompt({ agent, step, task, transcript, memorySummary = "" }) {
+export function buildPrompt({ agent, step, task, transcript, memorySummary = "", skillText = "" }) {
   const history = transcript.length
     ? transcript.map((m) => `[${m.name} - ${m.role}]\n${m.text}`).join("\n\n")
     : "(You are the first to speak.)";
@@ -115,6 +115,9 @@ export function buildPrompt({ agent, step, task, transcript, memorySummary = "" 
     "",
     `THE USER'S TASK:\n${task}`,
     "",
+    ...(skillText
+      ? [`SKILL TO FOLLOW FOR THIS TASK (follow its workflow and checklist):\n${skillText}`, ""]
+      : []),
     `WHAT EACH TEAMMATE DID IN EARLIER SESSIONS (shared team memory):\n${
       memorySummary || "No earlier sessions are saved yet."
     }`,
@@ -141,6 +144,7 @@ export async function runTeam({
   ask,
   onMessage = () => {},
   memorySummary = "",
+  skillText = "",
   maxExtraRounds = 1,
 }) {
   if (!task?.trim()) throw new Error("Please give the team a task first.");
@@ -149,7 +153,7 @@ export async function runTeam({
 
   async function doStep({ agentId, kind, step }) {
     const agent = agentById(agentId);
-    const prompt = buildPrompt({ agent, step, task: task.trim(), transcript, memorySummary });
+    const prompt = buildPrompt({ agent, step, task: task.trim(), transcript, memorySummary, skillText });
     const text = String(await ask(agent, prompt)).trim();
     if (!text) throw new Error(`${agent.name} returned an empty answer.`);
     const message = {

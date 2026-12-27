@@ -40,6 +40,7 @@
     <option value="auto">Auto (demo, or real sites in browser mode)</option>
     <option value="manual">Manual relay (real sites, copy &amp; paste, always works)</option>
   </select>
+  <select id="skill" title="Skill the team must follow"></select>
   <select id="rounds" title="Extra revision rounds if the manager says REVISE">
     <option value="0">No revision rounds</option>
     <option value="1" selected>Up to 1 revision round</option>
@@ -97,7 +98,7 @@
     $('room').innerHTML = '<div class="msg">The team is talking...</div>';
     const res = await fetch('/api/run/stream', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value) }),
+      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value), skillId: $('skill').value }),
     });
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -139,7 +140,7 @@
     $('room').innerHTML = '';
     const res = await fetch('/api/manual/start', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value) }),
+      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value), skillId: $('skill').value }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Something went wrong');
@@ -180,6 +181,10 @@
     } finally { $('run').disabled = false; }
   };
 
+  fetch('/api/skills').then(r => r.json()).then(({ skills }) => {
+    $('skill').innerHTML = '<option value="none">No skill</option>' + skills.map(s =>
+      `<option value="${esc(s.id)}" ${s.id === 'website-making' ? 'selected' : ''}>Skill: ${esc(s.title)}</option>`).join('');
+  }).catch(() => { $('skill').innerHTML = '<option value="none">No skill</option>'; });
   loadBoard();
 </script>
 </body>

@@ -12,8 +12,14 @@
   "scripts": {
     "demo": "node src/demo.js",
     "start": "node src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build:exe": "node scripts/build-exe.mjs",
+    "build:apk": "bash scripts/build-apk.sh"
   },
   "type": "module",
-  "version": "0.3.0"
+  "version": "0.5.0",
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.27.0",
+    "esbuild": "^0.28.2"
+  }
 }

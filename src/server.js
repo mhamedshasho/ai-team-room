@@ -12,6 +12,8 @@ import {
 } from "./memory.js";
 import { createManualSession, nextManualStep, submitManualReply } from "./manual.js";
 import { saveResult } from "./output.js";
+import { PUBLIC_HTML } from "./public-html.js";
+import { getSkill, loadSkills, skillPromptText } from "./skills.js";
 
 const PORT = Number(process.env.PORT ?? 4173);
 // AGENT_MODE=mock    -> demo team, no login, works immediately
@@ -56,13 +58,22 @@ async function finishSession(result) {
 const server = createServer(async (req, res) => {
   try {
     if (req.url === "/" && req.method === "GET") {
-      const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+      const html =
+        PUBLIC_HTML ??
+        (await readFile(new URL("../public/index.html", import.meta.url), "utf8"));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return res.end(html);
     }
 
     if (req.url === "/api/team" && req.method === "GET") {
       return sendJson(res, 200, { mode: MODE, team: TEAM });
+    }
+
+    if (req.url === "/api/skills" && req.method === "GET") {
+      const skills = await loadSkills();
+      return sendJson(res, 200, {
+        skills: skills.map(({ id, name, title, description }) => ({ id, name, title, description })),
+      });
     }
 
     // Shared memory: who did what in earlier sessions.
@@ -77,7 +88,8 @@ const server = createServer(async (req, res) => {
 
     // Live room: one JSON line per teammate message, as it happens.
     if (req.url === "/api/run/stream" && req.method === "POST") {
-      const { task, maxExtraRounds } = await readJson(req);
+      const { task, maxExtraRounds, skillId } = await readJson(req);
+      const skillText = skillPromptText(await getSkill(skillId));
       const memory = await loadMemory();
       res.writeHead(200, { "content-type": "application/x-ndjson" });
       const send = (event) => res.write(JSON.stringify(event) + "\n");
@@ -87,6 +99,7 @@ const server = createServer(async (req, res) => {
           ask: await getAsk(),
           memorySummary: summarizeMemory(memory),
           maxExtraRounds,
+          skillText,
           onMessage: (message) => send({ type: "message", message }),
         });
         const saved = await finishSession(result);
@@ -98,13 +111,15 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.url === "/api/run" && req.method === "POST") {
-      const { task, maxExtraRounds } = await readJson(req);
+      const { task, maxExtraRounds, skillId } = await readJson(req);
+      const skillText = skillPromptText(await getSkill(skillId));
       const memory = await loadMemory();
       const result = await runTeam({
         task,
         ask: await getAsk(),
         memorySummary: summarizeMemory(memory),
         maxExtraRounds,
+        skillText,
       });
       const saved = await finishSession(result);
       return sendJson(res, 200, { ...result, ...saved });
@@ -112,9 +127,10 @@ const server = createServer(async (req, res) => {
 
     // Manual relay: copy the prompt to a teammate's site, paste the reply back.
     if (req.url === "/api/manual/start" && req.method === "POST") {
-      const { task, maxExtraRounds } = await readJson(req);
+      const { task, maxExtraRounds, skillId } = await readJson(req);
+      const skillText = skillPromptText(await getSkill(skillId));
       const memory = await loadMemory();
-      manualSession = createManualSession(task, summarizeMemory(memory), { maxExtraRounds });
+      manualSession = createManualSession(task, summarizeMemory(memory), { maxExtraRounds, skillText });
       return sendJson(res, 200, { next: nextManualStep(manualSession) });
     }
 

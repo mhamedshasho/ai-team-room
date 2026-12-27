@@ -34,6 +34,21 @@ The room has a **shared team memory**:
   did, and the last thing they did.
 - Messages appear **live**, one teammate at a time, while the team talks.
 
+## Skills for all purposes
+
+The room ships with skill files in [`skills/`](skills/README.md) - expert
+playbooks the whole team follows for a task. Pick one in the page (website
+making is the specialty and the default) and its workflow and checklist are
+included in every teammate's message, together with the shared memory:
+
+**Website Making** (detailed), Coding, Debugging, UI/UX Design, Research,
+Writing & Content, Business & Marketing, Data Analysis, Security,
+Testing & QA, Deployment & DevOps, and Project Management.
+
+Add your own by creating `skills/<your-skill>/SKILL.md` - it appears in the
+selector automatically. Skills are embedded in the .exe, and summarized in
+the .apk.
+
 ## How it connects them without APIs
 
 There is no official free connection for logged-in accounts, so this project
@@ -101,6 +116,26 @@ the next teammate; copy it into their website (where you are logged in),
 then paste their reply back. The room keeps the discussion and the shared
 memory, so the team still knows what each one did. Use this when a site
 blocks automation or changes its design.
+
+## Windows .exe and Android .apk
+
+Download builds from the GitHub Actions artifacts, or build them yourself:
+
+```bash
+npm install
+npm run build:exe   # dist/AI-Team-Room.exe (Windows x64)
+npm run build:apk   # dist/AI-Team-Room.apk (needs JDK 17 + Android SDK)
+```
+
+- **.exe**: double-click it; the room opens in your browser and team memory
+  is kept in a `data/` folder next to the .exe. Demo and manual-relay modes
+  work in the .exe; browser-login mode needs Playwright, so use the project
+  folder for that mode. Windows may warn about an unsigned app - choose
+  "More info" then "Run anyway" only if you trust this build.
+- **.apk**: install it on Android (allow installs from your browser/files
+  app when asked). The room and its shared memory run inside the app;
+  teammate websites open in your normal browser, where you are logged in.
+  It is signed with a debug key for sideloading, not for the Play Store.
 
 ## Hosting
 

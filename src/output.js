@@ -5,7 +5,10 @@ import { whoDidWhat } from "./team.js";
 // Save finished work as a readable Markdown file, ready to share or to
 // paste into a GitHub issue. Files go to data/results/ (git-ignored,
 // because they can contain your private tasks and answers).
-export const DEFAULT_RESULTS_DIR = new URL("../data/results", import.meta.url).pathname;
+export const DEFAULT_RESULTS_DIR = join(
+  process.env.AI_TEAM_ROOM_DATA_DIR ?? join(process.cwd(), "data"),
+  "results",
+);
 
 export function resultMarkdown(result) {
   const lines = [

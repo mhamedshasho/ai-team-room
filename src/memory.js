@@ -1,13 +1,16 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { TEAM } from "./team.js";
 
 // Shared team memory: every finished session is saved, so in the next
 // session each teammate is told what every teammate did before.
 // The memory file is local only (data/ is git-ignored) - it can contain
 // your private tasks and answers, so it is never pushed to GitHub.
-export const DEFAULT_MEMORY_PATH = new URL("../data/room-memory.json", import.meta.url)
-  .pathname;
+// Data lives next to where the app is run from (or AI_TEAM_ROOM_DATA_DIR),
+// so the .exe keeps its memory in a data/ folder beside itself.
+export const DATA_DIR =
+  process.env.AI_TEAM_ROOM_DATA_DIR ?? join(process.cwd(), "data");
+export const DEFAULT_MEMORY_PATH = join(DATA_DIR, "room-memory.json");
 
 export function emptyMemory() {
   return { sessions: [] };

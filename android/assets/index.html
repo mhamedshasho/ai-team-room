@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Team Room</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0f1220; color: #eef0ff; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 14px 50px; }
+  h1 { margin-bottom: 4px; } .sub { color: #aab; margin-top: 0; }
+  h2 { font-size: 17px; margin: 24px 0 8px; }
+  .team { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .card { background: #1a1e33; border: 1px solid #2b3052; border-radius: 14px; padding: 12px; }
+  .card b { display: block; } .card span { color: #9fd0ff; font-size: 13px; }
+  .card p { color: #c6c9e6; font-size: 13px; margin: 6px 0 0; } .card .did { color: #8fe3b0; }
+  textarea, select { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 12px; margin-top: 8px;
+    background: #141830; color: inherit; border: 1px solid #2b3052; font: inherit; }
+  textarea { min-height: 90px; } select { width: auto; }
+  button { margin: 10px 8px 0 0; padding: 12px 18px; border: 0; border-radius: 12px; cursor: pointer;
+    background: #6c5cff; color: white; font: inherit; font-weight: 600; }
+  button.secondary { background: #2b3052; }
+  .msg { background: #171b31; border-left: 4px solid #6c5cff; border-radius: 10px;
+    padding: 12px 14px; margin: 12px 0; white-space: pre-wrap; }
+  .msg b { color: #9fd0ff; } .hidden { display: none; } a { color: #9fd0ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Team Room</h1>
+  <p class="sub">Claude, ChatGPT, Gemini, and DeepSeek work together as one team.
+  No API keys - normal logins. They share a memory on this phone, so each one
+  knows what the others did.</p>
+
+  <h2>The team &amp; what each one did</h2>
+  <section class="team" id="team"></section>
+
+  <h2>New task</h2>
+  <select id="mode">
+    <option value="manual">Manual relay (real sites, copy &amp; paste)</option>
+    <option value="demo">Demo team (simulated, no login)</option>
+  </select>
+  <select id="skill"></select>
+  <select id="rounds">
+    <option value="0">No revision rounds</option>
+    <option value="1" selected>Up to 1 revision round</option>
+    <option value="2">Up to 2 revision rounds</option>
+  </select>
+  <textarea id="task" placeholder="Give the team a task..."></textarea>
+  <button id="run">Start the team</button>
+
+  <section id="manual" class="hidden">
+    <div class="msg" id="manualInfo"></div>
+    <textarea id="prompt" readonly></textarea>
+    <button id="copy" class="secondary">Copy message</button>
+    <button id="open" class="secondary">Open teammate's site</button>
+    <textarea id="reply" placeholder="Paste the teammate's reply here..."></textarea>
+    <button id="sendReply">Send reply to the room</button>
+  </section>
+
+  <h2>Room</h2>
+  <section id="room"></section>
+  <button id="copyResult" class="secondary hidden">Copy finished work</button>
+</main>
+<script>
+  const TEAM = [
+    { id:'claude', name:'Claude', role:'Manager & Architect', site:'https://claude.ai/new',
+      job:'Plans the work, assigns it, makes the final decision.' },
+    { id:'gemini', name:'Gemini', role:'Researcher', site:'https://gemini.google.com/app',
+      job:'Facts, alternatives, and ideas the team might miss.' },
+    { id:'chatgpt', name:'ChatGPT', role:'Builder', site:'https://chatgpt.com/',
+      job:'Builds the main solution or code.' },
+    { id:'deepseek', name:'DeepSeek', role:'Reviewer', site:'https://chat.deepseek.com/',
+      job:'Finds mistakes and weak points, suggests exact fixes.' },
+  ];
+  const INITIAL = [
+    { agentId:'claude', kind:'plan', step:'Plan the work for the team.' },
+    { agentId:'gemini', kind:'research', step:'Add research, facts, and alternatives for this plan.' },
+    { agentId:'chatgpt', kind:'build', step:'Build the solution using the plan and research above.' },
+    { agentId:'deepseek', kind:'review', step:'Review the solution. List problems and exact fixes.' },
+  ];
+  const DECISION = { agentId:'claude', kind:'decision', step:
+    'Decide as manager. Start your reply with exactly one word: APPROVED if the work is good enough, ' +
+    'or REVISE if ChatGPT must fix important problems from DeepSeek\'s review first. Then explain briefly.' };
+  const FINAL = { agentId:'claude', kind:'final', step:
+    'Give the final answer for the user, using the review and any revisions. Do not just repeat the draft.' };
+  const reviseSteps = (round) => [
+    { agentId:'chatgpt', kind:'revise', step:`Revision round ${round}: fix every important problem DeepSeek and Claude named. Give the complete improved version.` },
+    { agentId:'deepseek', kind:'review', step:`Review the revised version (round ${round}). Say what is fixed and list important problems left.` },
+    DECISION,
+  ];
+
+
+  const SKILLS = [
+    ['none','No skill',''],
+    ['website-making','Website Making','WEBSITE SKILL: Understand goal/audience/main action first. Research examples. Plan sitemap and home sections (hero, benefits, services, proof, gallery, prices, FAQ, contact). Choose simple stack. Design mobile-first with a design system. Write real content, never fake reviews/prices. Build semantic responsive HTML/CSS/JS, working forms/links, alt text, SEO titles/meta, fast compressed images. DeepSeek tests phone/tablet/desktop, every link/form. Claude approves only if a visitor understands the offer in 5 seconds and can act easily. Finish with launch/handover steps.'],
+    ['coding','Coding','CODING SKILL: Restate problem/constraints, plan smallest design, write complete runnable code with error handling, review edge cases/security, explain how to run/test.'],
+    ['debugging','Debugging','DEBUGGING SKILL: Reproduce first, full error, likely causes in order, one change at a time, fix root cause, verify, prevent return.'],
+    ['ui-ux-design','UI/UX Design','DESIGN SKILL: One main action per screen, hierarchy first, design system (contrast colors, type, spacing, states), mobile + accessibility, empty/loading/error states.'],
+    ['research','Research','RESEARCH SKILL: Primary sources, dates checked, facts vs opinions vs unknowns, compare totals not starting prices, recommendation with confidence.'],
+    ['writing-content','Writing & Content','WRITING SKILL: Audience/purpose/tone first, outline, clear simple words, no invented claims, cut repetition, strong ending/action.'],
+    ['business-marketing','Business & Marketing','BUSINESS SKILL: Customer/problem/offer/price, competitor research, positioning, margins after costs, channel+content plan, measure results, first-week actions.'],
+    ['data-analysis','Data Analysis','DATA SKILL: Question first, clean data, show method/formulas, verify arithmetic, conclusions only as strong as evidence.'],
+    ['security','Security','SECURITY SKILL (defensive): Least privilege, 2FA, updates, HTTPS, no secrets in code/chat, tested backups, risks by priority.'],
+    ['testing-qa','Testing & QA','TESTING SKILL: Main flows then edge cases, real devices/sizes, expected results, reproducible bug steps, release blockers.'],
+    ['deployment-devops','Deployment & DevOps','DEPLOY SKILL: Fit hosting to app/budget, secrets outside code, domain/HTTPS, test restart/redeploy, backup + rollback, know costs.'],
+    ['project-management','Project Management','PROJECT SKILL: Define done, small owned tasks, dependencies, risks/unknowns, must/should/could, first three actions.'],
+  ];
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const byId = (id) => TEAM.find(a => a.id === id);
+  let session = null, currentSite = '', lastResult = '';
+
+  function loadMemory() {
+    try { return JSON.parse(localStorage.getItem('ai-team-room-memory')) || { sessions: [] }; }
+    catch { return { sessions: [] }; }
+  }
+  function saveMemory(m) { localStorage.setItem('ai-team-room-memory', JSON.stringify(m)); }
+  function shorten(t, n=280) { const c=String(t).replace(/\s+/g,' ').trim(); return c.length>n ? c.slice(0,n-1)+'…' : c; }
+
+  function summarize(memory) {
+    const sessions = memory.sessions.slice(-3);
+    if (!sessions.length) return 'This is the team\'s first session together. Nobody has done anything yet.';
+    const lines = [`The team has finished ${memory.sessions.length} session(s) before. Recent work:`];
+    for (const s of sessions) {
+      lines.push(`\nTask: ${shorten(s.task,160)}`);
+      for (const a of TEAM) {
+        const theirs = s.transcript.filter(m => m.agentId === a.id);
+        if (theirs.length) lines.push(`- ${a.name} (${a.role}) did: ${theirs.map(m=>shorten(m.text)).join(' | ')}`);
+      }
+    }
+    return lines.join('\n');
+  }
+  function whoDidWhat(transcript) {
+    if (!transcript.length) return 'Nobody has spoken yet in this session.';
+    return TEAM.map(a => {
+      const theirs = transcript.filter(m => m.agentId === a.id);
+      return theirs.length
+        ? `- ${a.name} (${a.role}) already did: ${theirs.map(m=>m.step).join(' ')}`
+        : `- ${a.name} (${a.role}) has not spoken yet.`;
+    }).join('\n');
+  }
+  function buildPrompt(agent, step) {
+    const history = session.transcript.length
+      ? session.transcript.map(m => `[${m.name} - ${m.role}]\n${m.text}`).join('\n\n')
+      : '(You are the first to speak.)';
+    return [
+      `You are ${agent.name}, the ${agent.role} in a small AI team room.`,
+      `Your teammates are: ${TEAM.filter(a=>a.id!==agent.id).map(a=>`${a.name} (${a.role})`).join(', ')}.`,
+      '', `THE USER'S TASK:\n${session.task}`, '',
+      ...(session.skillText ? [`SKILL TO FOLLOW FOR THIS TASK:\n${session.skillText}`, ''] : []),
+      `WHAT EACH TEAMMATE DID IN EARLIER SESSIONS (shared team memory):\n${session.memorySummary}`, '',
+      `WHO DID WHAT IN THIS SESSION SO FAR:\n${whoDidWhat(session.transcript)}`, '',
+      `TEAM DISCUSSION SO FAR (full text):\n${history}`, '',
+      `YOUR TURN: ${step}`,
+      'Build on what your teammates already did - refer to them by name. Do not repeat finished work.',
+      'Answer only as yourself. Be clear and practical.',
+    ].join('\n');
+  }
+  function loadBoard() {
+    const memory = loadMemory();
+    $('team').innerHTML = TEAM.map(a => {
+      const msgs = memory.sessions.flatMap(s => s.transcript.filter(m => m.agentId === a.id));
+      const last = msgs[msgs.length-1];
+      return `<div class="card"><b>${a.name}</b><span>${a.role}</span><p>${a.job}</p>` +
+        `<p class="did">Did ${msgs.length} thing(s). Last: ${esc(last ? shorten(last.text,180) : 'Nothing yet')}</p></div>`;
+    }).join('');
+  }
+  function addMessage(m) {
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML = `<b>${esc(m.name)} - ${esc(m.role)}</b>\n${esc(m.text)}`;
+    $('room').appendChild(div);
+    div.scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }
+  function startSession(task) {
+    session = { task, memorySummary: summarize(loadMemory()), skillText: (SKILLS.find(x=>x[0]===$('skill').value)||[])[2] || '',
+      maxExtraRounds: Number($('rounds').value), extraRounds: 0,
+      queue: [...INITIAL, DECISION], transcript: [] };
+    $('room').innerHTML = ''; $('copyResult').classList.add('hidden');
+  }
+  function submit(text) {
+    const current = session.queue[0];
+    const agent = byId(current.agentId);
+    const message = { agentId: agent.id, name: agent.name, role: agent.role,
+      kind: current.kind, step: current.step, text: text.trim(), at: new Date().toISOString() };
+    session.transcript.push(message); session.queue.shift(); addMessage(message);
+    if (current.kind === 'decision') {
+      const revise = text.trim().toUpperCase().startsWith('REVISE');
+      if (revise && session.extraRounds < session.maxExtraRounds) {
+        session.extraRounds++; session.queue.push(...reviseSteps(session.extraRounds));
+      } else session.queue.push(FINAL);
+    }
+    if (!session.queue.length) finish();
+    return message;
+  }
+  function finish() {
+    const memory = loadMemory();
+    const result = { task: session.task, transcript: session.transcript,
+      final: session.transcript[session.transcript.length-1].text, extraRounds: session.extraRounds };
+    memory.sessions.push({ ...result, at: new Date().toISOString() }); saveMemory(memory);
+    lastResult = `# ${result.task}\n\n## Final answer\n\n${result.final}\n\n## Who did what\n\n${whoDidWhat(result.transcript)}\n\n## Team discussion\n\n` +
+      result.transcript.map(m => `### ${m.name} (${m.role})\n\n${m.text}`).join('\n\n');
+    $('manual').classList.add('hidden'); $('copyResult').classList.remove('hidden');
+    loadBoard(); session = null;
+  }
+  function showManual() {
+    const current = session.queue[0]; const agent = byId(current.agentId);
+    $('manual').classList.remove('hidden');
+    $('manualInfo').innerHTML = `<b>Next: ${agent.name} (${agent.role})</b>\n${esc(current.step)}\nCopy this message, paste it into their site, then paste their reply below.`;
+    $('prompt').value = buildPrompt(agent, current.step);
+    $('reply').value = ''; currentSite = agent.site;
+  }
+  const DEMO = {
+    claude: ['Plan (demo): Gemini researches, ChatGPT builds, DeepSeek reviews, I decide.',
+             'APPROVED (demo): good enough.', 'Final answer (demo): the team finished together. Use Manual relay for the real websites.'],
+    gemini: ['Research (demo): main options and facts.'],
+    chatgpt: ['Build (demo): first complete version.', 'Revision (demo): improved version.'],
+    deepseek: ['Review (demo): weak points to fix.', 'Re-review (demo): fixed.'],
+  };
+  async function runDemo() {
+    const calls = {};
+    while (session && session.queue.length) {
+      const current = session.queue[0];
+      const n = calls[current.agentId] = (calls[current.agentId] || 0) + 1;
+      const replies = DEMO[current.agentId];
+      await new Promise(r => setTimeout(r, 500));
+      submit(replies[Math.min(n-1, replies.length-1)]);
+    }
+  }
+  $('run').onclick = () => {
+    const task = $('task').value.trim();
+    if (!task) return alert('Please write a task first.');
+    startSession(task);
+    if ($('mode').value === 'manual') showManual(); else runDemo();
+  };
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('prompt').value); }
+    catch { $('prompt').select(); document.execCommand('copy'); }
+  };
+  $('open').onclick = () => window.open(currentSite, '_blank');
+  $('sendReply').onclick = () => {
+    if (!$('reply').value.trim()) return alert('Paste the reply first.');
+    submit($('reply').value);
+    if (session) showManual();
+  };
+  $('copyResult').onclick = async () => {
+    try { await navigator.clipboard.writeText(lastResult); alert('Finished work copied.'); }
+    catch { alert(lastResult); }
+  };
+  $('skill').innerHTML = SKILLS.map(([id,title]) =>
+    `<option value="${id}" ${id==='website-making'?'selected':''}>Skill: ${title}</option>`).join('');
+  loadBoard();
+</script>
+</body>
+</html>

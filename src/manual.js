@@ -14,11 +14,12 @@ import {
 // then paste their reply back here. The room keeps the shared discussion
 // and memory, so every teammate still knows what the others did.
 // The manager's APPROVED / REVISE decision works here too.
-export function createManualSession(task, memorySummary = "", { maxExtraRounds = 1 } = {}) {
+export function createManualSession(task, memorySummary = "", { maxExtraRounds = 1, skillText = "" } = {}) {
   if (!task?.trim()) throw new Error("Please give the team a task first.");
   return {
     task: task.trim(),
     memorySummary,
+    skillText,
     maxExtraRounds: Math.max(0, Math.min(3, Math.floor(maxExtraRounds) || 0)),
     extraRounds: 0,
     queue: [...INITIAL_WORKFLOW, DECISION_STEP],
@@ -43,6 +44,7 @@ export function nextManualStep(session) {
       task: session.task,
       transcript: session.transcript,
       memorySummary: session.memorySummary,
+      skillText: session.skillText,
     }),
   };
 }
