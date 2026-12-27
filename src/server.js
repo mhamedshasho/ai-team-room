@@ -115,6 +115,15 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "application/x-ndjson" });
       const send = (event) => res.write(JSON.stringify(event) + "\n");
       try {
+        const ACKS = {
+          claude: "OK boss 👍 I will plan it and manage the team.",
+          gemini: "OK boss 👍 I will research it.",
+          chatgpt: "OK boss 👍 I will build it.",
+          deepseek: "OK boss 👍 I will review it hard.",
+        };
+        for (const agent of TEAM) {
+          send({ type: "ack", agentId: agent.id, name: agent.name, role: agent.role, text: ACKS[agent.id] });
+        }
         const result = await runTeam({
           task,
           ask: await getAsk(mode),

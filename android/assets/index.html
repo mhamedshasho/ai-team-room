@@ -22,6 +22,19 @@
   .msg { background: #171b31; border-left: 4px solid #6c5cff; border-radius: 10px;
     padding: 12px 14px; margin: 12px 0; white-space: pre-wrap; }
   .msg b { color: #9fd0ff; } .hidden { display: none; } a { color: #9fd0ff; }
+  .office { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+    background: linear-gradient(180deg, #1c2140, #141830); border: 1px solid #2b3052; border-radius: 18px; padding: 14px; }
+  .desk { background: #20264a; border: 1px solid #343b6e; border-radius: 16px; padding: 12px; text-align: center; }
+  .desk.working { border-color: #6c5cff; box-shadow: 0 8px 24px rgba(108,92,255,.35); }
+  .desk.done { border-color: #2f9e63; }
+  .avatar { width: 52px; height: 52px; margin: 0 auto 8px; border-radius: 50%; display: grid;
+    place-items: center; font-size: 22px; font-weight: 800; color: white; background: #6c5cff; }
+  .desk[data-agent="gemini"] .avatar { background: #1a73e8; }
+  .desk[data-agent="chatgpt"] .avatar { background: #10a37f; }
+  .desk[data-agent="deepseek"] .avatar { background: #4d6bfe; }
+  .bubble { background: #0f1220; border-radius: 12px; padding: 8px; min-height: 36px; font-size: 13px; margin-top: 10px; }
+  .status { font-size: 12px; color: #aab; margin-top: 6px; }
+  .final { background: #123524; border: 1px solid #2f9e63; border-radius: 16px; padding: 16px; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -62,8 +75,13 @@
     <button id="sendReply">Send reply to the room</button>
   </section>
 
-  <h2>Room</h2>
+  <h2>🏢 The Office — you ask, they say OK, then talk to each other</h2>
+  <section class="office" id="office"></section>
+
+  <h2>Room talk</h2>
   <section id="room"></section>
+  <h2 id="finalTitle" class="hidden">✅ Final work</h2>
+  <section id="final" class="final hidden"></section>
   <button id="copyResult" class="secondary hidden">Copy finished work</button>
 </main>
 <script>
@@ -161,6 +179,33 @@
       'Answer only as yourself. Be clear and practical.',
     ].join('\n');
   }
+  const HANDOFFS = {
+    plan: 'Team, here is the plan. Gemini, research first please.',
+    research: 'ChatGPT, here is the research. Build it please.',
+    build: 'DeepSeek, I built it. Review it please.',
+    review: 'Claude, here is my review.',
+    decision: 'Decision made.',
+    revise: 'DeepSeek, fixed. Check again please.',
+    final: 'Boss, here is the final work ✅',
+  };
+  function renderOffice() {
+    $('office').innerHTML = TEAM.map(a => `
+      <div class="desk" data-agent="${a.id}" id="desk-${a.id}">
+        <div class="avatar">${a.name[0]}</div><b>${a.name}</b><br><span>${a.role}</span>
+        <div class="bubble" id="bubble-${a.id}">Waiting for your task…</div>
+        <div class="status" id="status-${a.id}">💤 Idle</div>
+      </div>`).join('');
+  }
+  function setWorker(agentId, state, bubble) {
+    const desk = document.getElementById('desk-' + agentId);
+    if (!desk) return;
+    desk.classList.remove('working', 'done');
+    if (state === 'working') desk.classList.add('working');
+    if (state === 'done') desk.classList.add('done');
+    if (bubble) document.getElementById('bubble-' + agentId).textContent = bubble;
+    document.getElementById('status-' + agentId).textContent =
+      state === 'working' ? '⌨️ Working…' : state === 'done' ? '✅ Done' : state === 'ok' ? '👍 Said OK' : '💤 Idle';
+  }
   function loadBoard() {
     const memory = loadMemory();
     $('team').innerHTML = TEAM.map(a => {
@@ -182,13 +227,24 @@
       maxExtraRounds: Number($('rounds').value), extraRounds: 0,
       queue: [...INITIAL, DECISION], transcript: [] };
     $('room').innerHTML = ''; $('copyResult').classList.add('hidden');
+    $('final').classList.add('hidden'); $('finalTitle').classList.add('hidden');
+    renderOffice();
+    const ACKS = { claude:'OK boss 👍 I will plan it.', gemini:'OK boss 👍 I will research it.',
+      chatgpt:'OK boss 👍 I will build it.', deepseek:'OK boss 👍 I will review it hard.' };
+    for (const a of TEAM) {
+      setWorker(a.id, 'ok', ACKS[a.id]);
+      addMessage({ name: a.name, role: a.role, text: ACKS[a.id] });
+    }
+    $('office').scrollIntoView({ behavior:'smooth', block:'center' });
   }
   function submit(text) {
     const current = session.queue[0];
     const agent = byId(current.agentId);
     const message = { agentId: agent.id, name: agent.name, role: agent.role,
       kind: current.kind, step: current.step, text: text.trim(), at: new Date().toISOString() };
-    session.transcript.push(message); session.queue.shift(); addMessage(message);
+    session.transcript.push(message); session.queue.shift();
+    setWorker(agent.id, 'done', HANDOFFS[current.kind] || 'Done ✅');
+    addMessage(message);
     if (current.kind === 'decision') {
       const revise = text.trim().toUpperCase().startsWith('REVISE');
       if (revise && session.extraRounds < session.maxExtraRounds) {
@@ -210,10 +266,14 @@
     doneDiv.className = 'msg';
     doneDiv.innerHTML = '<b>✅ DONE — خلصت المهمة</b>\nThe team finished. Final answer is above.';
     $('room').appendChild(doneDiv);
+    $('final').textContent = result.final;
+    $('final').classList.remove('hidden'); $('finalTitle').classList.remove('hidden');
+    $('final').scrollIntoView({ behavior:'smooth', block:'center' });
     loadBoard(); session = null;
   }
   function showManual() {
     const current = session.queue[0]; const agent = byId(current.agentId);
+    setWorker(agent.id, 'working', 'Working on it… ' + current.step);
     $('manual').classList.remove('hidden');
     $('manualInfo').innerHTML = `<b>Next: ${agent.name} (${agent.role})</b>\n${esc(current.step)}\nCopy this message, paste it into their site, then paste their reply below.`;
     $('prompt').value = buildPrompt(agent, current.step);
@@ -230,6 +290,7 @@
     const calls = {};
     while (session && session.queue.length) {
       const current = session.queue[0];
+      setWorker(current.agentId, 'working', 'Working on it… ' + current.step);
       const n = calls[current.agentId] = (calls[current.agentId] || 0) + 1;
       const replies = DEMO[current.agentId];
       await new Promise(r => setTimeout(r, 500));
@@ -263,6 +324,7 @@
      <p><button data-login="${a.site}">تسجيل الدخول</button></p></div>`).join('');
   document.querySelectorAll('[data-login]').forEach(btn =>
     btn.onclick = () => { location.href = btn.dataset.login; });
+  renderOffice();
   loadBoard();
 </script>
 </body>
