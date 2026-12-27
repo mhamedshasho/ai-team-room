@@ -77,3 +77,8 @@ build on what they already did, and never repeat finished work.
 ## Output format
 
 Final answer: what the site is, its pages, design choices, how to run/deploy it, what was tested, and the next improvements. Include complete code when building, not fragments.
+
+
+## Full-stack developers
+
+Claude and ChatGPT are both full-stack developers in this team: frontend, backend, database, APIs, authentication, testing, and deployment. Claude plans the architecture and checks the whole stack; ChatGPT writes the complete code. Final code must be complete files with run instructions, not fragments.

@@ -50,3 +50,8 @@ build on what they already did, and never repeat finished work.
 ## Output format
 
 Code first, then how to run it, an example, and honest limits.
+
+
+## Full-stack developers
+
+Claude and ChatGPT are both full-stack developers in this team: frontend, backend, database, APIs, authentication, testing, and deployment. Claude plans the architecture and checks the whole stack; ChatGPT writes the complete code. Final code must be complete files with run instructions, not fragments.

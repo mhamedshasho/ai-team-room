@@ -116,9 +116,9 @@ const server = createServer(async (req, res) => {
       const send = (event) => res.write(JSON.stringify(event) + "\n");
       try {
         const ACKS = {
-          claude: "OK boss 👍 I will plan it and manage the team.",
-          gemini: "OK boss 👍 I will research it.",
-          chatgpt: "OK boss 👍 I will build it.",
+          claude: "OK boss 👍 I will plan it and manage the team. I am your full-stack developer too.",
+          gemini: "OK boss 👍 I will research it and generate the photos.",
+          chatgpt: "OK boss 👍 I will build it full-stack: frontend, backend, database.",
           deepseek: "OK boss 👍 I will review it hard.",
         };
         for (const agent of TEAM) {

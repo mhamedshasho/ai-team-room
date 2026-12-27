@@ -16,9 +16,9 @@ test("shared memory tells each teammate what the others did", async () => {
   recordSession(memory, first);
 
   const summary = summarizeMemory(memory);
-  assert.match(summary, /Claude \(Manager & Architect\) did:/);
-  assert.match(summary, /Gemini \(Researcher\) did:/);
-  assert.match(summary, /ChatGPT \(Builder\) did:/);
+  assert.match(summary, /Claude \(Manager & Full-Stack Developer\) did:/);
+  assert.match(summary, /Gemini \(Researcher & Photo Generator\) did:/);
+  assert.match(summary, /ChatGPT \(Builder & Full-Stack Developer\) did:/);
   assert.match(summary, /DeepSeek \(Reviewer\) did:/);
 
   // The next session's prompts carry that memory.
@@ -32,9 +32,9 @@ test("shared memory tells each teammate what the others did", async () => {
     },
   });
   assert.match(prompts[0], /WHAT EACH TEAMMATE DID IN EARLIER SESSIONS/);
-  assert.match(prompts[0], /ChatGPT \(Builder\) did:/);
+  assert.match(prompts[0], /ChatGPT \(Builder & Full-Stack Developer\) did:/);
   assert.match(prompts[3], /WHO DID WHAT IN THIS SESSION SO FAR/);
-  assert.match(prompts[3], /Gemini \(Researcher\) already did:/);
+  assert.match(prompts[3], /Gemini \(Researcher & Photo Generator\) already did:/);
 
   const board = activityBoard(memory);
   assert.equal(board.find((a) => a.agentId === "claude").contributions, 3);

@@ -2,22 +2,22 @@ export const TEAM = [
   {
     id: "claude",
     name: "Claude",
-    role: "Manager & Architect",
-    job: "Understand the task, make a clear plan, assign the work, and make the final decision.",
+    role: "Manager & Full-Stack Developer",
+    job: "Understand the task, make a clear plan, assign the work, and make the final decision. You are a full-stack developer: frontend, backend, database, APIs, authentication, testing, and deployment. For coding tasks give complete, working code with file names and run instructions, not fragments.",
     site: "https://claude.ai/new",
   },
   {
     id: "gemini",
     name: "Gemini",
-    role: "Researcher",
-    job: "Bring facts, alternatives, and ideas the team might miss. Say clearly what is uncertain.",
+    role: "Researcher & Photo Generator",
+    job: "Bring facts, alternatives, and ideas the team might miss. Say clearly what is uncertain. You are also the team photo/image generator: when the task needs images, generate them, and always write the exact image prompt, size, and alt text so the team can use or remake each image.",
     site: "https://gemini.google.com/app",
   },
   {
     id: "chatgpt",
     name: "ChatGPT",
-    role: "Builder",
-    job: "Build the main solution or code, following the manager's plan and the researcher's input.",
+    role: "Builder & Full-Stack Developer",
+    job: "Build the main solution or code, following the manager's plan and the researcher's input. You are a full-stack developer: frontend, backend, database, APIs, authentication, testing, and deployment. For coding tasks give complete, working code with file names and run instructions, not fragments.",
     site: "https://chatgpt.com/",
   },
   {
@@ -34,9 +34,9 @@ export const TEAM = [
 // reviews it again, up to maxExtraRounds times. Then Claude gives the final
 // answer. This stops weak work from reaching the user unchecked.
 export const INITIAL_WORKFLOW = [
-  { agentId: "claude", kind: "plan", step: "Plan the work for the team." },
-  { agentId: "gemini", kind: "research", step: "Add research, facts, and alternatives for this plan." },
-  { agentId: "chatgpt", kind: "build", step: "Build the solution using the plan and research above." },
+  { agentId: "claude", kind: "plan", step: "Plan the work for the team. For software, plan the full stack: pages/UI, backend, database, APIs, and deployment." },
+  { agentId: "gemini", kind: "research", step: "Add research, facts, and alternatives for this plan. If the work needs photos or images, generate them now and list each image prompt, size, and alt text for the team." },
+  { agentId: "chatgpt", kind: "build", step: "Build the complete solution using the plan and research above. For software, write the full stack: frontend, backend, database, and APIs, with complete code files and run instructions." },
   { agentId: "deepseek", kind: "review", step: "Review the solution. List problems and exact fixes." },
 ];
 
@@ -55,7 +55,7 @@ export const FINAL_STEP = {
   kind: "final",
   step:
     "Give the final answer for the user, using the review and any revisions. " +
-    "Fix remaining problems, do not just repeat the draft.",
+    "Fix remaining problems, do not just repeat the draft. As a full-stack developer, make sure any code in the final work is complete and runnable.",
 };
 
 export function reviseSteps(round) {

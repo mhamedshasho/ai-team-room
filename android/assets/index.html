@@ -117,11 +117,11 @@
 </main>
 <script>
   const TEAM = [
-    { id:'claude', name:'Claude', role:'Manager & Architect', site:'https://claude.ai/new',
+    { id:'claude', name:'Claude', role:'Manager & Full-Stack Developer', site:'https://claude.ai/new',
       job:'Plans the work, assigns it, makes the final decision.' },
-    { id:'gemini', name:'Gemini', role:'Researcher', site:'https://gemini.google.com/app',
+    { id:'gemini', name:'Gemini', role:'Researcher & Photo Generator', site:'https://gemini.google.com/app',
       job:'Facts, alternatives, and ideas the team might miss.' },
-    { id:'chatgpt', name:'ChatGPT', role:'Builder', site:'https://chatgpt.com/',
+    { id:'chatgpt', name:'ChatGPT', role:'Builder & Full-Stack Developer', site:'https://chatgpt.com/',
       job:'Builds the main solution or code.' },
     { id:'deepseek', name:'DeepSeek', role:'Reviewer', site:'https://chat.deepseek.com/',
       job:'Finds mistakes and weak points, suggests exact fixes.' },
@@ -219,7 +219,7 @@
     revise: 'DeepSeek, fixed. Check again please.',
     final: 'Boss, here is the final work ✅',
   };
-  const FACES = { claude:'👔', gemini:'🔎', chatgpt:'🔨', deepseek:'🧐' };
+  const FACES = { claude:'💻', gemini:'🎨', chatgpt:'💻', deepseek:'🧐' };
   function setProgress(kind, state) {
     document.querySelectorAll('#progress span').forEach(el => {
       if (el.dataset.kind === kind) el.className = state;
@@ -282,8 +282,8 @@
     renderOffice();
     document.querySelectorAll('#progress span').forEach(el => el.className = '');
     officeSay('👍 The workers said OK. Watch them work…');
-    const ACKS = { claude:'OK boss 👍 I will plan it.', gemini:'OK boss 👍 I will research it.',
-      chatgpt:'OK boss 👍 I will build it.', deepseek:'OK boss 👍 I will review it hard.' };
+    const ACKS = { claude:'OK boss 👍 I will plan it. I am your full-stack developer too.', gemini:'OK boss 👍 I will research it and generate the photos.',
+      chatgpt:'OK boss 👍 I will build it full-stack: frontend, backend, database.', deepseek:'OK boss 👍 I will review it hard.' };
     for (const a of TEAM) {
       setWorker(a.id, 'ok', ACKS[a.id]);
       addMessage({ name: a.name, role: a.role, text: ACKS[a.id] });

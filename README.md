@@ -7,9 +7,9 @@ You give one task. The team talks to each other and finishes it together:
 
 | Teammate | Role | Job |
 | --- | --- | --- |
-| **Claude** | Manager & Architect | Plans the work, assigns it, makes the final decision |
-| **Gemini** | Researcher | Facts, alternatives, and ideas the team might miss |
-| **ChatGPT** | Builder | Builds the main solution or code |
+| **Claude** | Manager & Full-Stack Developer | Plans the work, assigns it, designs frontend/backend/database/APIs, makes the final decision |
+| **Gemini** | Researcher & Photo Generator | Facts, alternatives, and ideas the team might miss |
+| **ChatGPT** | Builder & Full-Stack Developer | Builds the complete solution: frontend, backend, database, APIs, with runnable code |
 | **DeepSeek** | Reviewer | Finds mistakes and weak points, suggests exact fixes |
 
 One round is: **plan → research → build → review → manager decision → final answer**.

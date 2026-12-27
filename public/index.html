@@ -185,7 +185,7 @@
     document.getElementById('status-' + agentId).textContent =
       state === 'working' ? '⌨️ Working…' : state === 'done' ? '✅ Done' : state === 'ok' ? '👍 Said OK' : '💤 Idle';
   }
-  const FACES = { claude: '👔', gemini: '🔎', chatgpt: '🔨', deepseek: '🧐' };
+  const FACES = { claude: '💻', gemini: '🎨', chatgpt: '💻', deepseek: '🧐' };
   function setProgress(kind, state) {
     document.querySelectorAll('#progress span').forEach(el => {
       if (el.dataset.kind === kind) el.className = state;

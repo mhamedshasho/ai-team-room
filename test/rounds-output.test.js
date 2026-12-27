@@ -70,5 +70,5 @@ test("finished work saves as readable Markdown with who did what", async () => {
   assert.match(md, /# Plan a logo/);
   assert.match(md, /## Final answer/);
   assert.match(md, /DeepSeek \(Reviewer\) already did:/);
-  assert.match(md, /### Gemini \(Researcher\)/);
+  assert.match(md, /### Gemini \(Researcher & Photo Generator\)/);
 });
