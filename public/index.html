@@ -6,62 +6,166 @@
 <title>AI Team Room</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; background: #0f1220; color: #eef0ff; }
-  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 60px; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
   h1 { margin-bottom: 4px; } .sub { color: #aab; margin-top: 0; }
-  .team { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 18px 0; }
+  h2 { font-size: 17px; margin: 26px 0 8px; }
+  .team { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 18px 0; }
   .card { background: #1a1e33; border: 1px solid #2b3052; border-radius: 14px; padding: 12px; }
   .card b { display: block; } .card span { color: #9fd0ff; font-size: 13px; }
   .card p { color: #c6c9e6; font-size: 13px; margin: 6px 0 0; }
-  textarea { width: 100%; box-sizing: border-box; min-height: 90px; border-radius: 12px; padding: 12px;
+  .card .did { color: #8fe3b0; }
+  textarea, select { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 12px;
              background: #141830; color: inherit; border: 1px solid #2b3052; font: inherit; }
-  button { margin-top: 10px; padding: 12px 20px; border: 0; border-radius: 12px; cursor: pointer;
+  textarea { min-height: 90px; } select { width: auto; margin-bottom: 10px; }
+  button { margin: 10px 8px 0 0; padding: 12px 20px; border: 0; border-radius: 12px; cursor: pointer;
            background: #6c5cff; color: white; font: inherit; font-weight: 600; }
+  button.secondary { background: #2b3052; }
   button:disabled { opacity: .5; cursor: wait; }
   .msg { background: #171b31; border-left: 4px solid #6c5cff; border-radius: 10px; padding: 12px 14px; margin: 12px 0; white-space: pre-wrap; }
   .msg b { color: #9fd0ff; } .error { border-left-color: #ff5c7a; }
+  .hidden { display: none; } a { color: #9fd0ff; }
 </style>
 </head>
 <body>
 <main>
   <h1>AI Team Room</h1>
-  <p class="sub">Claude, ChatGPT, Gemini, and DeepSeek work together as one team. No API keys - normal logins.</p>
+  <p class="sub">Claude, ChatGPT, Gemini, and DeepSeek work together as one team. No API keys - normal logins.
+  They share a memory, so each one knows what the others did.</p>
+
+  <h2>The team &amp; what each one did</h2>
   <section class="team" id="team"></section>
+
+  <h2>New task</h2>
+  <select id="mode">
+    <option value="auto">Auto (demo, or real sites in browser mode)</option>
+    <option value="manual">Manual relay (real sites, copy &amp; paste, always works)</option>
+  </select>
   <textarea id="task" placeholder="Give the team a task... e.g. Build a small to-do app for a shop"></textarea>
   <button id="run">Start the team</button>
+
+  <section id="manual" class="hidden">
+    <div class="msg" id="manualInfo"></div>
+    <textarea id="prompt" readonly></textarea>
+    <button id="copy" class="secondary">Copy message</button>
+    <button id="open" class="secondary">Open teammate's site</button>
+    <textarea id="reply" placeholder="Paste the teammate's reply here..."></textarea>
+    <button id="sendReply">Send reply to the room</button>
+  </section>
+
+  <h2>Room</h2>
   <section id="room"></section>
 </main>
 <script>
-  const teamEl = document.getElementById('team');
-  const roomEl = document.getElementById('room');
-  const runBtn = document.getElementById('run');
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let team = [], currentSite = '';
 
-  fetch('/api/team').then(r => r.json()).then(({ mode, team }) => {
-    teamEl.innerHTML = team.map(a =>
-      `<div class="card"><b>${a.name}</b><span>${a.role}</span><p>${a.job}</p></div>`).join('');
-    if (mode === 'mock') roomEl.innerHTML =
-      '<div class="msg">Demo mode: the team is simulated. Run <b>AGENT_MODE=browser npm start</b> for the real websites.</div>';
-  });
+  async function loadBoard() {
+    const [teamData, memory] = await Promise.all([
+      fetch('/api/team').then(r => r.json()),
+      fetch('/api/memory').then(r => r.json()),
+    ]);
+    team = teamData.team;
+    const byId = Object.fromEntries(memory.activity.map(a => [a.agentId, a]));
+    $('team').innerHTML = team.map(a => {
+      const act = byId[a.id] || {};
+      return `<div class="card"><b>${esc(a.name)}</b><span>${esc(a.role)}</span>
+        <p>${esc(a.job)}</p>
+        <p class="did">Did ${act.contributions || 0} thing(s). Last: ${esc(act.lastDid || 'Nothing yet')}</p></div>`;
+    }).join('');
+    if (teamData.mode === 'mock') {
+      $('room').innerHTML = '<div class="msg">Demo mode: the team is simulated. ' +
+        'Use <b>Manual relay</b> above for the real websites with your logins, or run ' +
+        '<b>AGENT_MODE=browser npm start</b>.</div>';
+    }
+  }
 
-  runBtn.onclick = async () => {
-    const task = document.getElementById('task').value.trim();
-    if (!task) return alert('Please write a task first.');
-    runBtn.disabled = true; runBtn.textContent = 'Team is working...';
-    roomEl.innerHTML = '<div class="msg">The team is talking. In browser mode, log in in the window that opens.</div>';
+  function addMessage(m) {
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML = `<b>${esc(m.name)} - ${esc(m.role)}</b>\n${esc(m.text)}`;
+    $('room').appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function runAuto(task) {
+    $('room').innerHTML = '<div class="msg">The team is talking...</div>';
+    const res = await fetch('/api/run/stream', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ task }),
+    });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', first = true;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n'); buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === 'message') {
+          if (first) { $('room').innerHTML = ''; first = false; }
+          addMessage(event.message); // live, one teammate at a time
+        } else if (event.type === 'error') throw new Error(event.error);
+        else if (event.type === 'done') await loadBoard();
+      }
+    }
+  }
+
+  function showManualStep(next) {
+    $('manual').classList.remove('hidden');
+    $('manualInfo').innerHTML =
+      `<b>Next: ${esc(next.agent.name)} (${esc(next.agent.role)})</b>\n${esc(next.step)}\n` +
+      'Copy this message, paste it into their site, then paste their reply below.';
+    $('prompt').value = next.prompt;
+    $('reply').value = '';
+    currentSite = next.agent.site;
+  }
+
+  async function startManual(task) {
+    $('room').innerHTML = '';
+    const res = await fetch('/api/manual/start', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ task }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Something went wrong');
+    showManualStep(data.next);
+  }
+
+  $('copy').onclick = () => navigator.clipboard.writeText($('prompt').value);
+  $('open').onclick = () => window.open(currentSite, '_blank');
+  $('sendReply').onclick = async () => {
     try {
-      const res = await fetch('/api/run', {
+      const res = await fetch('/api/manual/reply', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ task }),
+        body: JSON.stringify({ text: $('reply').value }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Something went wrong');
-      roomEl.innerHTML = data.transcript.map(m =>
-        `<div class="msg"><b>${m.name} - ${m.role}</b>\n${m.text.replace(/</g, '&lt;')}</div>`).join('');
-    } catch (e) {
-      roomEl.innerHTML = `<div class="msg error">${e.message}</div>`;
-    } finally {
-      runBtn.disabled = false; runBtn.textContent = 'Start the team';
-    }
+      addMessage(data.message);
+      if (data.done) {
+        $('manual').classList.add('hidden');
+        await loadBoard();
+      } else showManualStep(data.next);
+    } catch (e) { alert(e.message); }
   };
+
+  $('run').onclick = async () => {
+    const task = $('task').value.trim();
+    if (!task) return alert('Please write a task first.');
+    $('run').disabled = true;
+    try {
+      if ($('mode').value === 'manual') await startManual(task);
+      else await runAuto(task);
+    } catch (e) {
+      $('room').innerHTML = `<div class="msg error">${esc(e.message)}</div>`;
+    } finally { $('run').disabled = false; }
+  };
+
+  loadBoard();
 </script>
 </body>
 </html>

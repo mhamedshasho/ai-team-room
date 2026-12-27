@@ -47,7 +47,18 @@ export function agentById(id) {
   return agent;
 }
 
-export function buildPrompt({ agent, step, task, transcript }) {
+/** Short "who did what" list for the current session. */
+export function whoDidWhat(transcript) {
+  if (!transcript.length) return "Nobody has spoken yet in this session.";
+  return TEAM.map((agent) => {
+    const theirs = transcript.filter((m) => m.agentId === agent.id);
+    return theirs.length
+      ? `- ${agent.name} (${agent.role}) already did: ${theirs.map((m) => m.step).join(" ")}`
+      : `- ${agent.name} (${agent.role}) has not spoken yet.`;
+  }).join("\n");
+}
+
+export function buildPrompt({ agent, step, task, transcript, memorySummary = "" }) {
   const history = transcript.length
     ? transcript.map((m) => `[${m.name} - ${m.role}]\n${m.text}`).join("\n\n")
     : "(You are the first to speak.)";
@@ -61,9 +72,18 @@ export function buildPrompt({ agent, step, task, transcript }) {
     "",
     `THE USER'S TASK:\n${task}`,
     "",
-    `TEAM DISCUSSION SO FAR:\n${history}`,
+    `WHAT EACH TEAMMATE DID IN EARLIER SESSIONS (shared team memory):\n${
+      memorySummary || "No earlier sessions are saved yet."
+    }`,
+    "",
+    `WHO DID WHAT IN THIS SESSION SO FAR:\n${whoDidWhat(transcript)}`,
+    "",
+    `TEAM DISCUSSION SO FAR (full text):\n${history}`,
     "",
     `YOUR TURN: ${step}`,
+    "Build on what your teammates already did - refer to them by name when you use, " +
+      "agree with, or correct their work. Do not repeat work that is already done, " +
+      "and do not contradict a teammate without saying why.",
     "Answer only as yourself. Be clear and practical. Do not pretend to be another teammate.",
   ].join("\n");
 }
@@ -73,13 +93,13 @@ export function buildPrompt({ agent, step, task, transcript }) {
  * `ask(agent, prompt)` must return that agent's reply as text.
  * `onMessage(message)` is called live, so a UI can show the room as it happens.
  */
-export async function runTeam({ task, ask, onMessage = () => {} }) {
+export async function runTeam({ task, ask, onMessage = () => {}, memorySummary = "" }) {
   if (!task?.trim()) throw new Error("Please give the team a task first.");
   const transcript = [];
 
   for (const { agentId, step } of WORKFLOW) {
     const agent = agentById(agentId);
-    const prompt = buildPrompt({ agent, step, task: task.trim(), transcript });
+    const prompt = buildPrompt({ agent, step, task: task.trim(), transcript, memorySummary });
     const text = String(await ask(agent, prompt)).trim();
     if (!text) throw new Error(`${agent.name} returned an empty answer.`);
     const message = {

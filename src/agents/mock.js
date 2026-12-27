@@ -5,7 +5,8 @@ export function createMockAsk() {
   return async (agent, prompt) => {
     const callNumber = calls.get(agent.id) ?? 0;
     calls.set(agent.id, callNumber + 1);
-    const task = prompt.split("THE USER'S TASK:\n")[1]?.split("\n\nTEAM DISCUSSION")[0] ?? "";
+    const task =
+      prompt.split("THE USER'S TASK:\n")[1]?.split("\n\nWHAT EACH TEAMMATE")[0] ?? "";
     const replies = {
       claude: [
         `Plan for: "${task}". 1) Gemini checks the facts and options. 2) ChatGPT builds the first version. 3) DeepSeek reviews it. 4) I give the final answer.`,
