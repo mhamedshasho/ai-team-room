@@ -16,6 +16,9 @@
   .card .did { color: #8fe3b0; }
   textarea, select { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 12px;
              background: #141830; color: inherit; border: 1px solid #2b3052; font: inherit; }
+  input[type="password"], input[type="text"] { width: 100%; box-sizing: border-box; border-radius: 10px;
+             padding: 10px; margin-top: 8px; background: #141830; color: inherit;
+             border: 1px solid #2b3052; font: inherit; }
   textarea { min-height: 90px; } select { width: auto; margin-bottom: 10px; }
   button { margin: 10px 8px 0 0; padding: 12px 20px; border: 0; border-radius: 12px; cursor: pointer;
            background: #6c5cff; color: white; font: inherit; font-weight: 600; }
@@ -94,8 +97,9 @@
   <details>
     <summary>More options (mode, skill, revision rounds)</summary>
   <select id="mode">
-    <option value="connected" selected>الحسابات الموصولة — تلقائي (Connected accounts, automatic)</option>
-    <option value="demo">Demo team (simulated, no login)</option>
+    <option value="connected">الحسابات الموصولة — تلقائي (Connected accounts, automatic)</option>
+    <option value="api">مفاتيح API — تلقائي (Direct APIs, keys in Settings/env)</option>
+    <option value="demo" selected>Demo team (simulated, no login)</option>
     <option value="manual">Manual relay (copy &amp; paste, always works)</option>
   </select>
   <select id="skill" title="Skill the team must follow"></select>
@@ -143,6 +147,16 @@
   <section class="team" id="connections"></section>
   <button id="checkAll" class="secondary" dir="rtl" lang="ar">فحص اتصال الكل</button>
   </details>
+  <details id="apiSettingsBox">
+    <summary>🔑 API mode keys (optional) — مفاتيح API المباشر</summary>
+    <h2 dir="rtl" lang="ar">وضع API المباشر (اختياري)</h2>
+    <p dir="rtl" lang="ar" class="sub">إذا عندك مفاتيح API من Anthropic وOpenAI وGoogle وDeepSeek، حطها هون مرة وحدة.
+    الفريق بيشتغل تلقائياً بدون متصفح، والمفاتيح بتنحفظ محلياً بملف <code>data/settings.json</code> على جهازك
+    (مش موجودة بالمستودع ولا بتنرسل لأي مكان غير مزوّد الخدمة). إذا تركت الحقل فارغاً، المفتاح المحفوظ يضل زي ما هو.</p>
+    <section class="team" id="apiProviders"></section>
+    <button id="saveApiKeys" class="secondary" dir="rtl" lang="ar">حفظ مفاتيح API</button>
+    <span id="apiSaveMsg" class="sub"></span>
+  </details>
   <details>
     <summary>👥 The team &amp; what each one did</summary>
   <h2>The team &amp; what each one did</h2>
@@ -151,8 +165,9 @@
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  let team = [], currentSite = '';
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  let team = [], currentSite = '', modeTouched = false;
 
   async function loadBoard() {
     const [teamData, memory] = await Promise.all([
@@ -160,6 +175,11 @@
       fetch('/api/memory').then(r => r.json()),
     ]);
     team = teamData.team;
+    if (!modeTouched) {
+      const wanted = teamData.defaultMode
+        || (teamData.mode === 'browser' ? 'connected' : teamData.mode === 'api' ? 'api' : 'demo');
+      if ([...$('mode').options].some(o => o.value === wanted)) $('mode').value = wanted;
+    }
     const byId = Object.fromEntries(memory.activity.map(a => [a.agentId, a]));
     $('team').innerHTML = team.map(a => {
       const act = byId[a.id] || {};
@@ -168,6 +188,7 @@
         <p class="did">Did ${act.contributions || 0} thing(s). Last: ${esc(act.lastDid || 'Nothing yet')}</p></div>`;
     }).join('');
     loadConnections();
+    loadApiStatus();
     if (!$('office').innerHTML) renderOffice();
   }
 
@@ -259,6 +280,17 @@
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value), skillId: $('skill').value, mode: $('mode').value }),
     });
+    if (!res.ok) {
+      let message = 'The server could not start the team.';
+      try { const data = await res.json(); message = data.error || message; } catch {}
+      throw new Error(message);
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/x-ndjson')) {
+      let message = 'The server did not start a live room stream.';
+      try { const data = await res.json(); message = data.error || message; } catch {}
+      throw new Error(message);
+    }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '', first = true;
@@ -382,9 +414,15 @@
       if ($('mode').value === 'manual') await startManual(task);
       else await runAuto(task);
     } catch (e) {
-      $('room').innerHTML = `<div class="msg error">${esc(e.message)}</div>`;
+      const errorBox = document.createElement('div');
+      errorBox.className = 'msg error';
+      errorBox.textContent = '⚠️ ' + e.message;
+      $('room').appendChild(errorBox);
+      errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } finally { $('run').disabled = false; }
   };
+
+  $('mode').addEventListener('change', () => { modeTouched = true; });
 
   async function loadConnections() {
     try {
@@ -419,6 +457,51 @@
       if (!res.ok) throw new Error(data.error || 'Something went wrong');
       await loadConnections();
     } catch (e) { alert(e.message); }
+  };
+
+  async function loadApiStatus() {
+    try {
+      const { providers } = await fetch('/api/settings/api').then(r => r.json());
+      $('apiProviders').innerHTML = providers.map(p => {
+        const state = p.connected
+          ? (p.source === 'env' ? '🟢 مضبوط من البيئة' : '🟢 محفوظ محلياً')
+          : '⚪ غير مضبوط';
+        return `<div class="card" dir="rtl" lang="ar" data-agent="${esc(p.agentId)}">
+          <b>${esc(p.name)}</b><span>${esc(p.provider)} · ${state}</span>
+          <p>${esc(p.detail)}</p>
+          <input type="password" data-key="${esc(p.agentId)}" autocomplete="off"
+            placeholder="${p.connected ? 'اتركه فارغاً للإبقاء على المفتاح الحالي' : 'الصق مفتاح API هنا'}" />
+          <input type="text" data-model="${esc(p.agentId)}" data-original="${esc(p.model)}"
+            value="${esc(p.model)}" placeholder="Model" />
+        </div>`;
+      }).join('');
+    } catch {}
+  }
+
+  $('saveApiKeys').onclick = async () => {
+    const keys = {};
+    const models = {};
+    document.querySelectorAll('#apiProviders [data-key]').forEach(input => {
+      if (input.value.trim()) keys[input.dataset.key] = input.value.trim();
+    });
+    document.querySelectorAll('#apiProviders [data-model]').forEach(input => {
+      const value = input.value.trim();
+      if (value !== input.dataset.original) models[input.dataset.model] = value;
+    });
+    try {
+      $('apiSaveMsg').textContent = '...';
+      const res = await fetch('/api/settings/api', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ keys, models }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save API settings.');
+      $('apiSaveMsg').textContent = '✅ Saved. اختر "مفاتيح API" من الخيارات وشغّل الفريق.';
+      await loadApiStatus();
+    } catch (e) {
+      $('apiSaveMsg').textContent = '⚠️ ' + e.message;
+    }
   };
 
   document.querySelectorAll('#examples .chip').forEach(chip => chip.onclick = () => {

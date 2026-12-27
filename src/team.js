@@ -62,6 +62,16 @@ export const FINAL_STEP = {
     "Fix remaining problems, do not just repeat the draft. As a full-stack developer, make sure any code in the final work is complete and runnable.",
 };
 
+export function finalStepFor(decision) {
+  if (decision !== "revise") return FINAL_STEP;
+  return {
+    ...FINAL_STEP,
+    step:
+      FINAL_STEP.step +
+      " The revision limit was reached, so resolve the remaining important issues from the last review yourself before delivering the final answer.",
+  };
+}
+
 export function reviseSteps(round) {
   return [
     {
@@ -191,6 +201,6 @@ export async function runTeam({
     }
   }
 
-  const final = await doStep(FINAL_STEP);
+  const final = await doStep(finalStepFor(decision));
   return { task: task.trim(), transcript, final: final.text, extraRounds, decision };
 }
