@@ -44,13 +44,33 @@
   .desk.working .status { color: #c9c2ff; } .desk.done .status { color: #8fe3b0; }
   .final { background: #123524; border: 1px solid #2f9e63; border-radius: 16px;
     padding: 16px; white-space: pre-wrap; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 16px 0; }
+  .step-card { background: #1a1e33; border: 1px solid #2b3052; border-radius: 14px; padding: 14px; font-size: 15px; }
+  .step-card b { font-size: 22px; display: block; margin-bottom: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .chip { margin: 0; padding: 9px 14px; border-radius: 999px; background: #2b3052; font-size: 14px; }
+  #run { width: 100%; padding: 18px; font-size: 20px; border-radius: 16px; margin-top: 14px; }
+  details { margin-top: 14px; } summary { cursor: pointer; color: #9fd0ff; padding: 8px 0; }
+  .progress { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .progress span { background: #20264a; border: 1px solid #343b6e; border-radius: 999px;
+    padding: 7px 12px; font-size: 13px; color: #aab; }
+  .progress span.active { background: #6c5cff; color: white; border-color: #6c5cff; }
+  .progress span.done { background: #123524; color: #8fe3b0; border-color: #2f9e63; }
+  #officeStatus { font-size: 17px; font-weight: 700; margin: 0 0 12px; }
+  .confetti { position: fixed; top: -10px; width: 10px; height: 16px; z-index: 50;
+    animation: fall 2.6s ease-in forwards; pointer-events: none; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .2; } }
 </style>
 </head>
 <body>
 <main>
   <h1>AI Team Room</h1>
-  <p class="sub">Claude, ChatGPT, Gemini, and DeepSeek work together as one team. No API keys - normal logins.
-  They share a memory, so each one knows what the others did.</p>
+  <p class="sub">Your office of AI workers. You ask, they say OK, talk to each other, and show you the final work.</p>
+  <section class="steps">
+    <div class="step-card"><b>1️⃣ Connect once</b>Log in to each worker in Settings — one time only.</div>
+    <div class="step-card"><b>2️⃣ Ask</b>Write what you want in simple words.</div>
+    <div class="step-card"><b>3️⃣ Watch 👀</b>They work and talk. You get the final work.</div>
+  </section>
 
   <h2 dir="rtl" lang="ar">الإعدادات — وصّل حساباتك مرة وحدة</h2>
   <p dir="rtl" lang="ar" class="sub">سجّل دخولك عند كل واحد مرة وحدة بس، من هون.
@@ -63,7 +83,18 @@
   <h2>The team &amp; what each one did</h2>
   <section class="team" id="team"></section>
 
-  <h2>New task</h2>
+  <h2>✍️ What do you want, boss?</h2>
+  <div class="chips" id="examples">
+    <button class="chip" data-task="Make a complete website for my shop: home, products with prices, about, contact, WhatsApp order button. Phone-first.">🌐 Make a website</button>
+    <button class="chip" data-task="Make a small app idea into a full plan: features, screens, and first version steps.">📱 App idea</button>
+    <button class="chip" data-task="Write a strong social media post for my business, with a hook and call to action.">📣 Social post</button>
+    <button class="chip" data-task="Make a business plan: customer, offer, prices, marketing, and first week actions.">💼 Business plan</button>
+    <button class="chip" data-task="Research this topic and give me the best option with reasons: ">🔎 Research</button>
+  </div>
+  <textarea id="task" placeholder="Write here in simple words... example: Make a website for my heater shop"></textarea>
+  <button id="run">▶️ Start — يا شباب، اشتغلوا</button>
+  <details>
+    <summary>More options (mode, skill, revision rounds)</summary>
   <select id="mode">
     <option value="connected" selected>الحسابات الموصولة — تلقائي (Connected accounts, automatic)</option>
     <option value="demo">Demo team (simulated, no login)</option>
@@ -75,8 +106,7 @@
     <option value="1" selected>Up to 1 revision round</option>
     <option value="2">Up to 2 revision rounds</option>
   </select>
-  <textarea id="task" placeholder="Give the team a task... e.g. Build a small to-do app for a shop"></textarea>
-  <button id="run">Start the team</button>
+  </details>
 
   <section id="manual" class="hidden">
     <div class="msg" id="manualInfo"></div>
@@ -87,13 +117,23 @@
     <button id="sendReply">Send reply to the room</button>
   </section>
 
-  <h2>🏢 The Office — you ask, they say OK, then talk to each other</h2>
+  <h2>🏢 The Office</h2>
+  <p id="officeStatus">💤 The workers are waiting for your task.</p>
+  <div class="progress" id="progress">
+    <span data-kind="plan">📋 Plan</span><span data-kind="research">🔎 Research</span>
+    <span data-kind="build">🔨 Build</span><span data-kind="review">🧐 Review</span>
+    <span data-kind="decision">👔 Decision</span><span data-kind="final">✅ Final work</span>
+  </div>
   <section class="office" id="office"></section>
 
   <h2>Room talk</h2>
   <section id="room"></section>
   <h2 id="finalTitle" class="hidden">✅ Final work</h2>
   <section id="final" class="final hidden"></section>
+  <div id="finalActions" class="hidden">
+    <button id="copyFinal" class="secondary">📋 Copy final work</button>
+    <button id="downloadFinal" class="secondary">⬇️ Download final work</button>
+  </div>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -129,7 +169,7 @@
   function renderOffice() {
     $('office').innerHTML = team.map(a => `
       <div class="desk" data-agent="${esc(a.id)}" id="desk-${esc(a.id)}">
-        <div class="avatar">${esc(a.name[0])}</div>
+        <div class="avatar">${FACES[a.id] || esc(a.name[0])}</div>
         <b>${esc(a.name)}</b><br><span>${esc(a.role)}</span>
         <div class="bubble" id="bubble-${esc(a.id)}">Waiting for your task…</div>
         <div class="status" id="status-${esc(a.id)}">💤 Idle</div>
@@ -145,14 +185,41 @@
     document.getElementById('status-' + agentId).textContent =
       state === 'working' ? '⌨️ Working…' : state === 'done' ? '✅ Done' : state === 'ok' ? '👍 Said OK' : '💤 Idle';
   }
+  const FACES = { claude: '👔', gemini: '🔎', chatgpt: '🔨', deepseek: '🧐' };
+  function setProgress(kind, state) {
+    document.querySelectorAll('#progress span').forEach(el => {
+      if (el.dataset.kind === kind) el.className = state;
+      else if (state === 'active' && el.className === 'active') el.className = 'done';
+    });
+  }
+  function officeSay(text) { $('officeStatus').textContent = text; }
+  function confetti() {
+    const colors = ['#6c5cff', '#1a73e8', '#10a37f', '#ffd166', '#ff5c7a'];
+    for (let i = 0; i < 60; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = (Math.random() * 0.7) + 's';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 3600);
+    }
+  }
   function resetOffice() {
     renderOffice();
     $('final').classList.add('hidden'); $('finalTitle').classList.add('hidden');
+    $('finalActions').classList.add('hidden');
+    document.querySelectorAll('#progress span').forEach(el => el.className = '');
+    officeSay('👍 The workers said OK. Watch them work…');
     $('office').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function showFinal(text) {
     $('final').textContent = text;
     $('final').classList.remove('hidden'); $('finalTitle').classList.remove('hidden');
+    $('finalActions').classList.remove('hidden');
+    setProgress('final', 'done');
+    officeSay('✅ DONE — خلصت المهمة. Here is your final work, boss.');
+    confetti();
     $('final').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
@@ -189,6 +256,8 @@
           await new Promise(r => setTimeout(r, 450));
         } else if (event.type === 'working') {
           setWorker(event.agentId, 'working', 'Working on it… ' + event.step);
+          setProgress(event.kind, 'active');
+          officeSay('⌨️ ' + event.name + ' is working now…');
           if (first) { $('room').innerHTML = ''; first = false; }
           let w = document.getElementById('working');
           if (!w) { w = document.createElement('div'); w.id = 'working'; w.className = 'msg'; $('room').appendChild(w); }
@@ -221,6 +290,8 @@
     $('reply').value = '';
     currentSite = next.agent.site;
     setWorker(next.agent.id, 'working', 'Working on it… ' + next.step);
+    setProgress(next.kind, 'active');
+    officeSay('⌨️ ' + next.agent.name + ' is working now…');
   }
 
   async function startManual(task) {
@@ -309,6 +380,20 @@
       if (!res.ok) throw new Error(data.error || 'Something went wrong');
       await loadConnections();
     } catch (e) { alert(e.message); }
+  };
+
+  document.querySelectorAll('#examples .chip').forEach(chip => chip.onclick = () => {
+    $('task').value = chip.dataset.task;
+    $('task').focus();
+  });
+  $('copyFinal').onclick = () => navigator.clipboard.writeText($('final').textContent);
+  $('downloadFinal').onclick = () => {
+    const blob = new Blob([$('final').textContent], { type: 'text/markdown' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'final-work.md';
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
 
   fetch('/api/skills').then(r => r.json()).then(({ skills }) => {

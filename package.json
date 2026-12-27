@@ -14,7 +14,7 @@
     "build:apk": "bash scripts/build-apk.sh"
   },
   "type": "module",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "devDependencies": {
     "@yao-pkg/pkg": "^6.27.0",
     "esbuild": "^0.28.2"
