@@ -22,6 +22,32 @@ function tool(name) {
 await rm(staging, { recursive: true, force: true });
 await mkdir(staging, { recursive: true });
 await cp(join(root, "src"), join(staging, "src"), { recursive: true });
+// playwright-core stays as real files inside the .exe snapshot: it reads
+// its own package.json/browsers.json at runtime, so bundling it breaks it.
+await cp(
+  join(root, "node_modules", "playwright-core"),
+  join(staging, "node_modules", "playwright-core"),
+  { recursive: true },
+);
+await writeFile(
+  join(staging, "package.json"),
+  JSON.stringify(
+    {
+      name: "ai-team-room-exe",
+      private: true,
+      pkg: {
+        scripts: ["node_modules/playwright-core/lib/**/*.js"],
+        assets: [
+          "node_modules/playwright-core/package.json",
+          "node_modules/playwright-core/browsers.json",
+          "node_modules/playwright-core/lib/**/*",
+        ],
+      },
+    },
+    null,
+    2,
+  ),
+);
 
 // Embed the page: a single-file .exe has no public/ folder beside it.
 const html = await readFile(join(root, "public", "index.html"), "utf8");
@@ -58,19 +84,19 @@ const esbuild = tool("esbuild");
 if (esbuild) {
   run(esbuild, [
     join(staging, "src", "entry-exe.js"),
-    "--bundle", "--platform=node", "--format=cjs",
-    "--external:playwright", `--outfile=${bundle}`,
+    "--bundle", "--platform=node", "--format=cjs", "--external:playwright-core",
+    `--outfile=${bundle}`,
   ]);
 } else {
   run("npx", ["-y", "esbuild", join(staging, "src", "entry-exe.js"),
-    "--bundle", "--platform=node", "--format=cjs",
-    "--external:playwright", `--outfile=${bundle}`]);
+    "--bundle", "--platform=node", "--format=cjs", "--external:playwright-core",
+    `--outfile=${bundle}`]);
 }
 
 const pkg = tool("pkg");
-const pkgArgs = [bundle, "--targets", "node22-win-x64", "--output", output];
+const pkgArgs = [bundle, "--config", join(staging, "package.json"), "--targets", "node22-win-x64", "--output", output];
 if (pkg) run(pkg, pkgArgs);
 else run("npx", ["-y", "@yao-pkg/pkg", ...pkgArgs]);
 
 console.log(`Built ${output}`);
-console.log("Note: demo + manual relay work in the .exe. Browser-login mode needs Playwright, so use the project folder for that mode.");
+console.log("Note: connected-accounts mode uses Edge/Chrome already installed on Windows.");

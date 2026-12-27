@@ -34,6 +34,29 @@ The room has a **shared team memory**:
   did, and the last thing they did.
 - Messages appear **live**, one teammate at a time, while the team talks.
 
+## Connect once in Settings (the main way)
+
+You do **not** open the four apps/sites one by one for every task.
+
+1. Open the room (or the .exe) and go to **Settings / الإعدادات**.
+2. Click **Log in** for Claude, ChatGPT, Gemini, and DeepSeek - once each.
+   A browser window (Edge/Chrome already on your computer) opens that site
+   and you sign in there yourself. This app never sees or stores passwords;
+   the login cookies stay in `data/browser-profile/` on your computer.
+3. Click **Check** - green means connected.
+4. Choose **Connected accounts (automatic)**, write the task, and start.
+   The room itself opens each teammate's tab in that saved browser, sends
+   the message, reads the reply, and passes it to the next teammate -
+   with shared memory and the chosen skill - until Claude's final answer.
+
+Login lasts until a site expires the session or asks for a new check
+(CAPTCHA, 2FA, free-plan limit). Then Settings shows that teammate needs
+login again, and one click reopens the login page. There is no official
+free API for this, so a site design change can break a selector in
+`src/agents/adapters.js`; manual relay remains the always-works fallback.
+On Android, Settings logins happen inside the app and persist; full
+automatic mode is in the Windows .exe.
+
 ## Skills for all purposes
 
 The room ships with skill files in [`skills/`](skills/README.md) - expert
@@ -128,9 +151,9 @@ npm run build:apk   # dist/AI-Team-Room.apk (needs JDK 17 + Android SDK)
 ```
 
 - **.exe**: double-click it; the room opens in your browser and team memory
-  is kept in a `data/` folder next to the .exe. Demo and manual-relay modes
-  work in the .exe; browser-login mode needs Playwright, so use the project
-  folder for that mode. Windows may warn about an unsigned app - choose
+  is kept in a `data/` folder next to the .exe. Connected-accounts mode
+  works in the .exe using Edge/Chrome already installed on Windows.
+  Windows may warn about an unsigned app - choose
   "More info" then "Run anyway" only if you trust this build.
 - **.apk**: install it on Android (allow installs from your browser/files
   app when asked). The room and its shared memory run inside the app;

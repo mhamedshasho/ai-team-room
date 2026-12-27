@@ -32,13 +32,22 @@
   <p class="sub">Claude, ChatGPT, Gemini, and DeepSeek work together as one team. No API keys - normal logins.
   They share a memory, so each one knows what the others did.</p>
 
+  <h2 dir="rtl" lang="ar">الإعدادات — وصّل حساباتك مرة وحدة</h2>
+  <p dir="rtl" lang="ar" class="sub">سجّل دخولك عند كل واحد مرة وحدة بس، من هون.
+  بعدها الفريق بيشتغل لحاله: بيبعت الرسائل وبيقرأ الردود وبيوصّلهم ببعض،
+  بدون ما تفتح تطبيقاتهم أو مواقعهم واحد واحد. كلمة السر ما منشوفها ولا منخزّنها —
+  تسجيل الدخول بينحفظ بمتصفح خاص على جهازك متل أي متصفح عادي.</p>
+  <section class="team" id="connections"></section>
+  <button id="checkAll" class="secondary" dir="rtl" lang="ar">فحص اتصال الكل</button>
+
   <h2>The team &amp; what each one did</h2>
   <section class="team" id="team"></section>
 
   <h2>New task</h2>
   <select id="mode">
-    <option value="auto">Auto (demo, or real sites in browser mode)</option>
-    <option value="manual">Manual relay (real sites, copy &amp; paste, always works)</option>
+    <option value="connected" selected>الحسابات الموصولة — تلقائي (Connected accounts, automatic)</option>
+    <option value="demo">Demo team (simulated, no login)</option>
+    <option value="manual">Manual relay (copy &amp; paste, always works)</option>
   </select>
   <select id="skill" title="Skill the team must follow"></select>
   <select id="rounds" title="Extra revision rounds if the manager says REVISE">
@@ -79,11 +88,7 @@
         <p>${esc(a.job)}</p>
         <p class="did">Did ${act.contributions || 0} thing(s). Last: ${esc(act.lastDid || 'Nothing yet')}</p></div>`;
     }).join('');
-    if (teamData.mode === 'mock') {
-      $('room').innerHTML = '<div class="msg">Demo mode: the team is simulated. ' +
-        'Use <b>Manual relay</b> above for the real websites with your logins, or run ' +
-        '<b>AGENT_MODE=browser npm start</b>.</div>';
-    }
+    loadConnections();
   }
 
   function addMessage(m) {
@@ -98,7 +103,7 @@
     $('room').innerHTML = '<div class="msg">The team is talking...</div>';
     const res = await fetch('/api/run/stream', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value), skillId: $('skill').value }),
+      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value), skillId: $('skill').value, mode: $('mode').value }),
     });
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -179,6 +184,41 @@
     } catch (e) {
       $('room').innerHTML = `<div class="msg error">${esc(e.message)}</div>`;
     } finally { $('run').disabled = false; }
+  };
+
+  async function loadConnections() {
+    try {
+      const { connections } = await fetch('/api/connections').then(r => r.json());
+      const byId = Object.fromEntries(connections.map(c => [c.agentId, c]));
+      $('connections').innerHTML = team.map(a => {
+        const c = byId[a.id] || {};
+        const state = c.connected === true ? '🟢 موصول'
+          : c.connected === false ? '🔴 بده تسجيل دخول' : '⚪ لسا ما تفحص';
+        return `<div class="card" dir="rtl" lang="ar"><b>${esc(a.name)}</b><span>${esc(a.role)}</span>
+          <p>${state}</p>
+          <button data-login="${esc(a.id)}">تسجيل الدخول</button>
+          <button class="secondary" data-check="${esc(a.id)}">فحص</button></div>`;
+      }).join('');
+      document.querySelectorAll('[data-login]').forEach(btn => btn.onclick = () => connectionAction(btn.dataset.login, 'login'));
+      document.querySelectorAll('[data-check]').forEach(btn => btn.onclick = () => connectionAction(btn.dataset.check, 'check'));
+    } catch {}
+  }
+  async function connectionAction(agentId, action) {
+    try {
+      if (action === 'login') alert('رح تفتح نافذة متصفح. سجّل دخولك هنيك مرة وحدة، وبعدين ارجع لهون واضغط فحص.');
+      const res = await fetch(`/api/connections/${agentId}/${action}`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      await loadConnections();
+    } catch (e) { alert(e.message); }
+  }
+  $('checkAll').onclick = async () => {
+    try {
+      const res = await fetch('/api/connections/check-all', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      await loadConnections();
+    } catch (e) { alert(e.message); }
   };
 
   fetch('/api/skills').then(r => r.json()).then(({ skills }) => {

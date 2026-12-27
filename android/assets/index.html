@@ -31,6 +31,11 @@
   No API keys - normal logins. They share a memory on this phone, so each one
   knows what the others did.</p>
 
+  <h2 dir="rtl" lang="ar">الإعدادات — سجّل دخولك مرة وحدة</h2>
+  <p dir="rtl" lang="ar" class="sub">اضغط على كل واحد وسجّل دخولك جوّا التطبيق مرة وحدة،
+  وبعدين ارجع بزر الرجوع. تسجيل الدخول بينحفظ. التشغيل التلقائي الكامل موجود بنسخة الويندوز EXE.</p>
+  <section class="team" id="connections"></section>
+
   <h2>The team &amp; what each one did</h2>
   <section class="team" id="team"></section>
 
@@ -237,7 +242,7 @@
     try { await navigator.clipboard.writeText($('prompt').value); }
     catch { $('prompt').select(); document.execCommand('copy'); }
   };
-  $('open').onclick = () => window.open(currentSite, '_blank');
+  $('open').onclick = () => { location.href = currentSite; };
   $('sendReply').onclick = () => {
     if (!$('reply').value.trim()) return alert('Paste the reply first.');
     submit($('reply').value);
@@ -249,6 +254,11 @@
   };
   $('skill').innerHTML = SKILLS.map(([id,title]) =>
     `<option value="${id}" ${id==='website-making'?'selected':''}>Skill: ${title}</option>`).join('');
+  $('connections').innerHTML = TEAM.map(a =>
+    `<div class="card" dir="rtl" lang="ar"><b>${a.name}</b><span>${a.role}</span>
+     <p><button data-login="${a.site}">تسجيل الدخول</button></p></div>`).join('');
+  document.querySelectorAll('[data-login]').forEach(btn =>
+    btn.onclick = () => { location.href = btn.dataset.login; });
   loadBoard();
 </script>
 </body>
