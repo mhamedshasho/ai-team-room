@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Team Room</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0f1220; color: #eef0ff; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { margin-bottom: 4px; } .sub { color: #aab; margin-top: 0; }
+  .team { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 18px 0; }
+  .card { background: #1a1e33; border: 1px solid #2b3052; border-radius: 14px; padding: 12px; }
+  .card b { display: block; } .card span { color: #9fd0ff; font-size: 13px; }
+  .card p { color: #c6c9e6; font-size: 13px; margin: 6px 0 0; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 90px; border-radius: 12px; padding: 12px;
+             background: #141830; color: inherit; border: 1px solid #2b3052; font: inherit; }
+  button { margin-top: 10px; padding: 12px 20px; border: 0; border-radius: 12px; cursor: pointer;
+           background: #6c5cff; color: white; font: inherit; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .msg { background: #171b31; border-left: 4px solid #6c5cff; border-radius: 10px; padding: 12px 14px; margin: 12px 0; white-space: pre-wrap; }
+  .msg b { color: #9fd0ff; } .error { border-left-color: #ff5c7a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Team Room</h1>
+  <p class="sub">Claude, ChatGPT, Gemini, and DeepSeek work together as one team. No API keys - normal logins.</p>
+  <section class="team" id="team"></section>
+  <textarea id="task" placeholder="Give the team a task... e.g. Build a small to-do app for a shop"></textarea>
+  <button id="run">Start the team</button>
+  <section id="room"></section>
+</main>
+<script>
+  const teamEl = document.getElementById('team');
+  const roomEl = document.getElementById('room');
+  const runBtn = document.getElementById('run');
+
+  fetch('/api/team').then(r => r.json()).then(({ mode, team }) => {
+    teamEl.innerHTML = team.map(a =>
+      `<div class="card"><b>${a.name}</b><span>${a.role}</span><p>${a.job}</p></div>`).join('');
+    if (mode === 'mock') roomEl.innerHTML =
+      '<div class="msg">Demo mode: the team is simulated. Run <b>AGENT_MODE=browser npm start</b> for the real websites.</div>';
+  });
+
+  runBtn.onclick = async () => {
+    const task = document.getElementById('task').value.trim();
+    if (!task) return alert('Please write a task first.');
+    runBtn.disabled = true; runBtn.textContent = 'Team is working...';
+    roomEl.innerHTML = '<div class="msg">The team is talking. In browser mode, log in in the window that opens.</div>';
+    try {
+      const res = await fetch('/api/run', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ task }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      roomEl.innerHTML = data.transcript.map(m =>
+        `<div class="msg"><b>${m.name} - ${m.role}</b>\n${m.text.replace(/</g, '&lt;')}</div>`).join('');
+    } catch (e) {
+      roomEl.innerHTML = `<div class="msg error">${e.message}</div>`;
+    } finally {
+      runBtn.disabled = false; runBtn.textContent = 'Start the team';
+    }
+  };
+</script>
+</body>
+</html>
