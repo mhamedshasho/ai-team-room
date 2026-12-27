@@ -143,6 +143,7 @@ export async function runTeam({
   task,
   ask,
   onMessage = () => {},
+  onStep = () => {},
   memorySummary = "",
   skillText = "",
   maxExtraRounds = 1,
@@ -153,6 +154,7 @@ export async function runTeam({
 
   async function doStep({ agentId, kind, step }) {
     const agent = agentById(agentId);
+    onStep({ agentId: agent.id, name: agent.name, role: agent.role, kind, step });
     const prompt = buildPrompt({ agent, step, task: task.trim(), transcript, memorySummary, skillText });
     const text = String(await ask(agent, prompt)).trim();
     if (!text) throw new Error(`${agent.name} returned an empty answer.`);

@@ -206,6 +206,10 @@
     lastResult = `# ${result.task}\n\n## Final answer\n\n${result.final}\n\n## Who did what\n\n${whoDidWhat(result.transcript)}\n\n## Team discussion\n\n` +
       result.transcript.map(m => `### ${m.name} (${m.role})\n\n${m.text}`).join('\n\n');
     $('manual').classList.add('hidden'); $('copyResult').classList.remove('hidden');
+    const doneDiv = document.createElement('div');
+    doneDiv.className = 'msg';
+    doneDiv.innerHTML = '<b>✅ DONE — خلصت المهمة</b>\nThe team finished. Final answer is above.';
+    $('room').appendChild(doneDiv);
     loadBoard(); session = null;
   }
   function showManual() {

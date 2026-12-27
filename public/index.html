@@ -116,14 +116,21 @@
       for (const line of lines) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
-        if (event.type === 'message') {
+        if (event.type === 'working') {
           if (first) { $('room').innerHTML = ''; first = false; }
+          let w = document.getElementById('working');
+          if (!w) { w = document.createElement('div'); w.id = 'working'; w.className = 'msg'; $('room').appendChild(w); }
+          w.textContent = '⏳ ' + event.name + ' is working now... (' + event.step + ')';
+          w.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else if (event.type === 'message') {
+          if (first) { $('room').innerHTML = ''; first = false; }
+          document.getElementById('working')?.remove();
           addMessage(event.message); // live, one teammate at a time
         } else if (event.type === 'error') throw new Error(event.error);
         else if (event.type === 'done') {
           const div = document.createElement('div');
           div.className = 'msg';
-          div.textContent = 'Saved finished work to data/results/' + event.savedFile;
+          div.innerHTML = '<b>✅ DONE — خلصت المهمة</b>\nThe team finished. Final answer is above.\nSaved finished work to data/results/' + esc(event.savedFile);
           $('room').appendChild(div);
           await loadBoard();
         }

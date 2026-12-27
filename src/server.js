@@ -121,6 +121,7 @@ const server = createServer(async (req, res) => {
           memorySummary: summarizeMemory(memory),
           maxExtraRounds,
           skillText,
+          onStep: (step) => send({ type: "working", ...step }),
           onMessage: (message) => send({ type: "message", message }),
         });
         const saved = await finishSession(result);
