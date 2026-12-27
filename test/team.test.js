@@ -22,14 +22,14 @@ test("a prompt tells the agent its role, the task, and the discussion", () => {
   assert.match(prompt, /Here is v1/);
 });
 
-test("one round runs plan -> research -> build -> review -> final", async () => {
+test("one round runs plan -> research -> build -> review -> decision -> final", async () => {
   const seen = [];
   const result = await runTeam({
     task: "Build a shop app",
     ask: createMockAsk(),
     onMessage: (m) => seen.push(m.agentId),
   });
-  assert.deepEqual(seen, ["claude", "gemini", "chatgpt", "deepseek", "claude"]);
-  assert.equal(result.transcript.length, 5);
+  assert.deepEqual(seen, ["claude", "gemini", "chatgpt", "deepseek", "claude", "claude"]);
+  assert.equal(result.transcript.length, 6);
   assert.match(result.final, /Final answer/);
 });

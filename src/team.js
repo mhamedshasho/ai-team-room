@@ -29,17 +29,60 @@ export const TEAM = [
   },
 ];
 
-// One full team round: plan -> research -> build -> review -> final answer.
-export const WORKFLOW = [
-  { agentId: "claude", step: "Plan the work for the team." },
-  { agentId: "gemini", step: "Add research, facts, and alternatives for this plan." },
-  { agentId: "chatgpt", step: "Build the solution using the plan and research above." },
-  { agentId: "deepseek", step: "Review the solution. List problems and exact fixes." },
-  {
-    agentId: "claude",
-    step: "Give the final answer for the user, using the review. Fix the problems, do not just repeat the draft.",
-  },
+// Team workflow: plan -> research -> build -> review -> manager decision.
+// If Claude (the manager) says REVISE, ChatGPT fixes the work and DeepSeek
+// reviews it again, up to maxExtraRounds times. Then Claude gives the final
+// answer. This stops weak work from reaching the user unchecked.
+export const INITIAL_WORKFLOW = [
+  { agentId: "claude", kind: "plan", step: "Plan the work for the team." },
+  { agentId: "gemini", kind: "research", step: "Add research, facts, and alternatives for this plan." },
+  { agentId: "chatgpt", kind: "build", step: "Build the solution using the plan and research above." },
+  { agentId: "deepseek", kind: "review", step: "Review the solution. List problems and exact fixes." },
 ];
+
+export const DECISION_STEP = {
+  agentId: "claude",
+  kind: "decision",
+  step:
+    "Decide as manager. Start your reply with exactly one word: APPROVED if the work " +
+    "is good enough for the user, or REVISE if ChatGPT must fix important problems " +
+    "from DeepSeek's review first. After that word, explain your decision briefly " +
+    "and, for REVISE, list exactly what ChatGPT must fix.",
+};
+
+export const FINAL_STEP = {
+  agentId: "claude",
+  kind: "final",
+  step:
+    "Give the final answer for the user, using the review and any revisions. " +
+    "Fix remaining problems, do not just repeat the draft.",
+};
+
+export function reviseSteps(round) {
+  return [
+    {
+      agentId: "chatgpt",
+      kind: "revise",
+      step: `Revision round ${round}: fix every important problem DeepSeek and Claude named. ` +
+        "Give the complete improved version, not only the changed parts.",
+    },
+    {
+      agentId: "deepseek",
+      kind: "review",
+      step: `Review the revised version (round ${round}). Say what is fixed, and list any important problems left.`,
+    },
+    DECISION_STEP,
+  ];
+}
+
+// The approved path, kept for display and backwards compatibility.
+export const WORKFLOW = [...INITIAL_WORKFLOW, DECISION_STEP, FINAL_STEP];
+
+/** Read the manager's decision. Anything unclear safely stops the loop. */
+export function parseDecision(text) {
+  const firstLine = String(text).trim().split("\n")[0].toUpperCase();
+  return firstLine.startsWith("REVISE") ? "revise" : "approved";
+}
 
 export function agentById(id) {
   const agent = TEAM.find((a) => a.id === id);
@@ -93,11 +136,18 @@ export function buildPrompt({ agent, step, task, transcript, memorySummary = "" 
  * `ask(agent, prompt)` must return that agent's reply as text.
  * `onMessage(message)` is called live, so a UI can show the room as it happens.
  */
-export async function runTeam({ task, ask, onMessage = () => {}, memorySummary = "" }) {
+export async function runTeam({
+  task,
+  ask,
+  onMessage = () => {},
+  memorySummary = "",
+  maxExtraRounds = 1,
+}) {
   if (!task?.trim()) throw new Error("Please give the team a task first.");
+  const roundsAllowed = Math.max(0, Math.min(3, Math.floor(maxExtraRounds) || 0));
   const transcript = [];
 
-  for (const { agentId, step } of WORKFLOW) {
+  async function doStep({ agentId, kind, step }) {
     const agent = agentById(agentId);
     const prompt = buildPrompt({ agent, step, task: task.trim(), transcript, memorySummary });
     const text = String(await ask(agent, prompt)).trim();
@@ -106,13 +156,28 @@ export async function runTeam({ task, ask, onMessage = () => {}, memorySummary =
       agentId: agent.id,
       name: agent.name,
       role: agent.role,
+      kind,
       step,
       text,
       at: new Date().toISOString(),
     };
     transcript.push(message);
     onMessage(message);
+    return message;
   }
 
-  return { task: task.trim(), transcript, final: transcript.at(-1).text };
+  for (const step of INITIAL_WORKFLOW) await doStep(step);
+
+  let extraRounds = 0;
+  let decision = parseDecision((await doStep(DECISION_STEP)).text);
+  while (decision === "revise" && extraRounds < roundsAllowed) {
+    extraRounds += 1;
+    for (const step of reviseSteps(extraRounds)) {
+      const message = await doStep(step);
+      if (step.kind === "decision") decision = parseDecision(message.text);
+    }
+  }
+
+  const final = await doStep(FINAL_STEP);
+  return { task: task.trim(), transcript, final: final.text, extraRounds, decision };
 }

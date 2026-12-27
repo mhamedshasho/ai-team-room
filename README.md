@@ -12,7 +12,11 @@ You give one task. The team talks to each other and finishes it together:
 | **ChatGPT** | Builder | Builds the main solution or code |
 | **DeepSeek** | Reviewer | Finds mistakes and weak points, suggests exact fixes |
 
-One round is: **plan → research → build → review → final answer**.
+One round is: **plan → research → build → review → manager decision → final answer**.
+If Claude says **REVISE**, ChatGPT fixes the work and DeepSeek reviews it again
+(up to the revision rounds you choose in the page), so weak work does not reach
+you unchecked. Finished work is saved as a Markdown file in `data/results/`,
+ready to share or paste into a GitHub issue.
 Every teammate sees the whole discussion before speaking, so they really
 communicate — they do not just answer you separately.
 
@@ -98,6 +102,19 @@ then paste their reply back. The room keeps the discussion and the shared
 memory, so the team still knows what each one did. Use this when a site
 blocks automation or changes its design.
 
+## Hosting
+
+Demo and manual-relay modes can run on any Node host, or with Docker:
+
+```bash
+docker build -t ai-team-room .
+docker run -p 4173:4173 ai-team-room
+```
+
+Browser-login mode should stay on your own computer: it needs a real desktop
+browser and your logins. Team memory and results are local files, so on a
+host without a persistent disk they reset when the host restarts.
+
 ## Test
 
 ```bash
@@ -111,6 +128,7 @@ public/index.html          the room you see in your browser (live messages + act
 src/team.js                the team, their roles, and the workflow
 src/memory.js              shared team memory: who did what, across sessions
 src/manual.js              manual relay: copy a prompt, paste a reply
+src/output.js              save finished work as Markdown (data/results/)
 src/server.js              small local server (no dependencies)
 src/agents/mock.js         demo teammates
 src/agents/browser.js      login mode: drives the real websites
@@ -123,6 +141,7 @@ test/                      workflow, memory, and manual-relay tests
 - [x] Live streaming of the room while the team talks
 - [x] Shared team memory: each teammate knows what the others did
 - [x] Manual relay fallback: copy a prompt / paste a reply when a site blocks automation
-- [ ] More rounds, and letting the manager call a teammate again
-- [ ] Save finished work to a file, and open a GitHub issue / pull request with it
+- [x] More rounds: the manager can send work back with REVISE
+- [x] Save finished work to a Markdown file (ready to paste into a GitHub issue)
+- [ ] Open a GitHub issue / pull request automatically from the room
 - [ ] Optional API mode for people who do have keys

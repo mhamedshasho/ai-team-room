@@ -11,6 +11,7 @@ import {
   summarizeMemory,
 } from "./memory.js";
 import { createManualSession, nextManualStep, submitManualReply } from "./manual.js";
+import { saveResult } from "./output.js";
 
 const PORT = Number(process.env.PORT ?? 4173);
 // AGENT_MODE=mock    -> demo team, no login, works immediately
@@ -44,7 +45,12 @@ async function finishSession(result) {
   const memory = await loadMemory();
   recordSession(memory, result);
   await saveMemory(memory);
-  return { activity: activityBoard(memory), sessions: memory.sessions.length };
+  const savedFile = await saveResult(result);
+  return {
+    activity: activityBoard(memory),
+    sessions: memory.sessions.length,
+    savedFile: savedFile.fileName,
+  };
 }
 
 const server = createServer(async (req, res) => {
@@ -71,7 +77,7 @@ const server = createServer(async (req, res) => {
 
     // Live room: one JSON line per teammate message, as it happens.
     if (req.url === "/api/run/stream" && req.method === "POST") {
-      const { task } = await readJson(req);
+      const { task, maxExtraRounds } = await readJson(req);
       const memory = await loadMemory();
       res.writeHead(200, { "content-type": "application/x-ndjson" });
       const send = (event) => res.write(JSON.stringify(event) + "\n");
@@ -80,6 +86,7 @@ const server = createServer(async (req, res) => {
           task,
           ask: await getAsk(),
           memorySummary: summarizeMemory(memory),
+          maxExtraRounds,
           onMessage: (message) => send({ type: "message", message }),
         });
         const saved = await finishSession(result);
@@ -91,12 +98,13 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.url === "/api/run" && req.method === "POST") {
-      const { task } = await readJson(req);
+      const { task, maxExtraRounds } = await readJson(req);
       const memory = await loadMemory();
       const result = await runTeam({
         task,
         ask: await getAsk(),
         memorySummary: summarizeMemory(memory),
+        maxExtraRounds,
       });
       const saved = await finishSession(result);
       return sendJson(res, 200, { ...result, ...saved });
@@ -104,9 +112,9 @@ const server = createServer(async (req, res) => {
 
     // Manual relay: copy the prompt to a teammate's site, paste the reply back.
     if (req.url === "/api/manual/start" && req.method === "POST") {
-      const { task } = await readJson(req);
+      const { task, maxExtraRounds } = await readJson(req);
       const memory = await loadMemory();
-      manualSession = createManualSession(task, summarizeMemory(memory));
+      manualSession = createManualSession(task, summarizeMemory(memory), { maxExtraRounds });
       return sendJson(res, 200, { next: nextManualStep(manualSession) });
     }
 
@@ -128,7 +136,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, process.env.HOST ?? "0.0.0.0", () => {
   console.log(`AI Team Room (${MODE} mode) at http://localhost:${PORT}`);
   if (MODE === "mock") {
     console.log("Demo team only. For the real websites: AGENT_MODE=browser npm start");

@@ -40,6 +40,11 @@
     <option value="auto">Auto (demo, or real sites in browser mode)</option>
     <option value="manual">Manual relay (real sites, copy &amp; paste, always works)</option>
   </select>
+  <select id="rounds" title="Extra revision rounds if the manager says REVISE">
+    <option value="0">No revision rounds</option>
+    <option value="1" selected>Up to 1 revision round</option>
+    <option value="2">Up to 2 revision rounds</option>
+  </select>
   <textarea id="task" placeholder="Give the team a task... e.g. Build a small to-do app for a shop"></textarea>
   <button id="run">Start the team</button>
 
@@ -92,7 +97,7 @@
     $('room').innerHTML = '<div class="msg">The team is talking...</div>';
     const res = await fetch('/api/run/stream', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ task }),
+      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value) }),
     });
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -109,7 +114,13 @@
           if (first) { $('room').innerHTML = ''; first = false; }
           addMessage(event.message); // live, one teammate at a time
         } else if (event.type === 'error') throw new Error(event.error);
-        else if (event.type === 'done') await loadBoard();
+        else if (event.type === 'done') {
+          const div = document.createElement('div');
+          div.className = 'msg';
+          div.textContent = 'Saved finished work to data/results/' + event.savedFile;
+          $('room').appendChild(div);
+          await loadBoard();
+        }
       }
     }
   }
@@ -128,7 +139,7 @@
     $('room').innerHTML = '';
     const res = await fetch('/api/manual/start', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ task }),
+      body: JSON.stringify({ task, maxExtraRounds: Number($('rounds').value) }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Something went wrong');
@@ -148,6 +159,10 @@
       addMessage(data.message);
       if (data.done) {
         $('manual').classList.add('hidden');
+        const div = document.createElement('div');
+        div.className = 'msg';
+        div.textContent = 'Saved finished work to data/results/' + data.savedFile;
+        $('room').appendChild(div);
         await loadBoard();
       } else showManualStep(data.next);
     } catch (e) { alert(e.message); }

@@ -37,7 +37,7 @@ test("shared memory tells each teammate what the others did", async () => {
   assert.match(prompts[3], /Gemini \(Researcher\) already did:/);
 
   const board = activityBoard(memory);
-  assert.equal(board.find((a) => a.agentId === "claude").contributions, 2);
+  assert.equal(board.find((a) => a.agentId === "claude").contributions, 3);
   assert.equal(board.find((a) => a.agentId === "deepseek").contributions, 1);
 });
 
@@ -57,5 +57,5 @@ test("manual relay walks the whole team and keeps the discussion", () => {
     assert.match(outcome.next.prompt, /already did:/);
     step = outcome.next;
   }
-  assert.deepEqual(names, ["claude", "gemini", "chatgpt", "deepseek", "claude"]);
+  assert.deepEqual(names, ["claude", "gemini", "chatgpt", "deepseek", "claude", "claude"]);
 });

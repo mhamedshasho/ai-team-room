@@ -1,26 +1,45 @@
-import { WORKFLOW, agentById, buildPrompt } from "./team.js";
+import {
+  DECISION_STEP,
+  FINAL_STEP,
+  INITIAL_WORKFLOW,
+  agentById,
+  buildPrompt,
+  parseDecision,
+  reviseSteps,
+} from "./team.js";
 
 // Manual relay mode: the fallback that always works, with no APIs and no
 // automation. The room shows you the exact message for the next teammate,
 // you paste it into that teammate's website (where you are logged in),
 // then paste their reply back here. The room keeps the shared discussion
 // and memory, so every teammate still knows what the others did.
-export function createManualSession(task, memorySummary = "") {
+// The manager's APPROVED / REVISE decision works here too.
+export function createManualSession(task, memorySummary = "", { maxExtraRounds = 1 } = {}) {
   if (!task?.trim()) throw new Error("Please give the team a task first.");
-  return { task: task.trim(), memorySummary, index: 0, transcript: [] };
+  return {
+    task: task.trim(),
+    memorySummary,
+    maxExtraRounds: Math.max(0, Math.min(3, Math.floor(maxExtraRounds) || 0)),
+    extraRounds: 0,
+    queue: [...INITIAL_WORKFLOW, DECISION_STEP],
+    transcript: [],
+  };
 }
 
 export function nextManualStep(session) {
-  if (session.index >= WORKFLOW.length) return { done: true, final: session.transcript.at(-1)?.text ?? "" };
-  const { agentId, step } = WORKFLOW[session.index];
-  const agent = agentById(agentId);
+  const current = session.queue[0];
+  if (!current) {
+    return { done: true, final: session.transcript.at(-1)?.text ?? "" };
+  }
+  const agent = agentById(current.agentId);
   return {
     done: false,
     agent,
-    step,
+    kind: current.kind,
+    step: current.step,
     prompt: buildPrompt({
       agent,
-      step,
+      step: current.step,
       task: session.task,
       transcript: session.transcript,
       memorySummary: session.memorySummary,
@@ -36,19 +55,36 @@ export function submitManualReply(session, text) {
     agentId: next.agent.id,
     name: next.agent.name,
     role: next.agent.role,
+    kind: next.kind,
     step: next.step,
     text: text.trim(),
     at: new Date().toISOString(),
   };
   session.transcript.push(message);
-  session.index += 1;
+  session.queue.shift();
+
+  if (next.kind === "decision") {
+    const decision = parseDecision(message.text);
+    if (decision === "revise" && session.extraRounds < session.maxExtraRounds) {
+      session.extraRounds += 1;
+      session.queue.push(...reviseSteps(session.extraRounds));
+    } else {
+      session.queue.push(FINAL_STEP);
+    }
+  }
+
   const following = nextManualStep(session);
   return {
     message,
     done: following.done,
     next: following.done ? null : following,
     result: following.done
-      ? { task: session.task, transcript: session.transcript, final: following.final }
+      ? {
+          task: session.task,
+          transcript: session.transcript,
+          final: following.final,
+          extraRounds: session.extraRounds,
+        }
       : null,
   };
 }
