@@ -32,8 +32,10 @@ jobs:
       # GitHub's Ubuntu runners already include the Android SDK.
       - name: Install Android platform and build tools
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMGR="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
       - run: npm run build:apk
       - uses: actions/upload-artifact@v4
         with:
