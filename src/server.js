@@ -115,6 +115,22 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "application/x-ndjson" });
       const send = (event) => res.write(JSON.stringify(event) + "\n");
       try {
+        if ((mode ?? (MODE === "browser" ? "connected" : "demo")) === "connected") {
+          send({ type: "checking", text: "عم افحص تسجيل دخول الشباب…" });
+          const manager = getConnectionManager();
+          const results = await manager.checkAll();
+          const missing = results.filter((r) => !r.connected);
+          if (missing.length) {
+            send({
+              type: "needs-login",
+              missing: missing.map((r) => ({ agentId: r.agentId, name: TEAM.find((a) => a.id === r.agentId)?.name })),
+              text: "لسا في شباب بدن تسجيل دخول مرة وحدة: " +
+                missing.map((r) => TEAM.find((a) => a.id === r.agentId)?.name).join("، ") +
+                ". اضغط تسجيل الدخول عند كل واحد، سجّل دخولك، وبعدين اضغط Start مرة تانية. انت ما بتعمل شي تاني.",
+            });
+            return res.end();
+          }
+        }
         const ACKS = {
           claude: "OK boss 👍 I will plan it and manage the team. I am your full-stack developer too.",
           gemini: "OK boss 👍 I will research it and generate the photos.",
