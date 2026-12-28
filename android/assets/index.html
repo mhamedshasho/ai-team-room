@@ -72,8 +72,8 @@
   </section>
 
   <h2 dir="rtl" lang="ar">الإعدادات — سجّل دخولك مرة وحدة</h2>
-  <p dir="rtl" lang="ar" class="sub">اضغط على كل واحد وسجّل دخولك جوّا التطبيق مرة وحدة،
-  وبعدين ارجع بزر الرجوع. تسجيل الدخول بينحفظ. التشغيل التلقائي الكامل موجود بنسخة الويندوز EXE.</p>
+  <p dir="rtl" lang="ar" class="sub">فكرتك يا مدير: سجّل دخولك عند كل واحد <b>مرة وحدة جوّا التطبيق</b>،
+  والتطبيق بيوصّل حساباتك بالفريق لحاله. بعدها اكتب شو بدك واضغط Start وتفرّج — هنن بيحكوا مع بعض وبيشتغلوا.</p>
   <section class="team" id="connections"></section>
 
   <h2>The team &amp; what each one did</h2>
@@ -90,8 +90,9 @@
   <button id="run">▶️ Start — يا شباب، اشتغلوا</button>
   <details><summary>More options</summary>
   <select id="mode">
-    <option value="manual">Manual relay (real sites, copy &amp; paste)</option>
+    <option value="connected" selected>حساباتي الموصولة — تلقائي (Connected accounts, automatic)</option>
     <option value="demo">Demo team (simulated, no login)</option>
+    <option value="manual">Manual relay (emergency fallback, copy &amp; paste)</option>
   </select>
   <select id="skill"></select>
   <select id="rounds">
@@ -376,13 +377,61 @@
       submit(replies[Math.min(n-1, replies.length-1)]);
     }
   }
+  const pending = {};
+  let cbCounter = 0;
+  window.__teamResult = (cbId, text, error) => {
+    const entry = pending[cbId];
+    if (!entry) return;
+    delete pending[cbId];
+    if (error) entry.reject(new Error(error)); else entry.resolve(text);
+  };
+  function askConnected(agent, prompt, fresh) {
+    return new Promise((resolve, reject) => {
+      if (!window.AndroidBridge) return reject(new Error('NO_BRIDGE'));
+      const cbId = 'cb' + (++cbCounter);
+      pending[cbId] = { resolve, reject };
+      AndroidBridge.ask(agent.id, prompt, cbId, fresh);
+      setTimeout(() => {
+        if (pending[cbId]) { delete pending[cbId]; reject(new Error('TIMEOUT')); }
+      }, 300000);
+    });
+  }
+  async function runConnected() {
+    const asked = new Set();
+    while (session && session.queue.length) {
+      const current = session.queue[0];
+      const agent = byId(current.agentId);
+      setWorker(agent.id, 'working', 'Working on it… ' + current.step);
+      setProgress(current.kind, 'active');
+      officeSay('⌨️ ' + agent.name + ' is working now…');
+      const fresh = !asked.has(agent.id);
+      asked.add(agent.id);
+      const reply = await askConnected(agent, buildPrompt(agent, current.step), fresh);
+      submit(reply);
+    }
+  }
   $('run').onclick = () => {
     const task = $('task').value.trim();
     if (!task) return alert('اكتب شو بدك أول شي يا مدير');
     $('run').textContent = '⏳ الشباب عم يشتغلوا… تفرّج عليهم تحت';
     startSession(task);
-    if ($('mode').value === 'manual') { showManual(); $('manual').scrollIntoView({ behavior:'smooth', block:'center' }); }
-    else runDemo().finally(() => { $('run').textContent = '▶️ Start — يا شباب، اشتغلوا'; });
+    const done = () => { $('run').textContent = '▶️ Start — يا شباب، اشتغلوا'; };
+    if ($('mode').value === 'manual') { showManual(); $('manual').scrollIntoView({ behavior:'smooth', block:'center' }); done(); }
+    else if ($('mode').value === 'connected') {
+      runConnected().catch((e) => {
+        const who = session && session.queue.length ? byId(session.queue[0].agentId).name : '';
+        officeSay('🔐 ' + who + ' بده تسجيل دخول مرة وحدة من الإعدادات فوق، وبعدين Start.');
+        const div = document.createElement('div');
+        div.className = 'msg error';
+        div.textContent = '⚠️ ' + who + ': ' + (e.message === 'NEEDS_LOGIN'
+          ? 'سجّل دخولك عنده مرة وحدة من الإعدادات، وبعدين اضغط Start.'
+          : 'ما ردّ. تأكد انك مسجّل دخول عنده، أو جرّب Demo من More options.');
+        $('room').appendChild(div);
+        div.scrollIntoView({ behavior:'smooth', block:'center' });
+        session = null;
+      }).finally(done);
+    }
+    else runDemo().finally(done);
   };
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText($('prompt').value); }
@@ -402,9 +451,12 @@
     `<option value="${id}" ${id==='website-making'?'selected':''}>Skill: ${title}</option>`).join('');
   $('connections').innerHTML = TEAM.map(a =>
     `<div class="card" dir="rtl" lang="ar"><b>${a.name}</b><span>${a.role}</span>
-     <p><button data-login="${a.site}">تسجيل الدخول</button></p></div>`).join('');
+     <p><button data-login="${a.id}">تسجيل الدخول مرة وحدة</button></p></div>`).join('');
   document.querySelectorAll('[data-login]').forEach(btn =>
-    btn.onclick = () => { location.href = btn.dataset.login; });
+    btn.onclick = () => {
+      if (window.AndroidBridge) AndroidBridge.openLogin(btn.dataset.login);
+      else location.href = byId(btn.dataset.login).site;
+    });
   document.querySelectorAll('#examples .chip').forEach(chip => chip.onclick = () => {
     $('task').value = chip.dataset.task; $('task').focus();
   });

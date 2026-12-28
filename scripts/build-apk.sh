@@ -24,7 +24,7 @@ rm -rf "$BUILD"
 mkdir -p "$BUILD/classes" "$BUILD/dex" dist
 
 echo "Compiling Java..."
-"$JAVA_HOME/bin/javac" -source 17 -target 17 -cp "$ANDROID_JAR" -d "$BUILD/classes" \
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$ANDROID_JAR" -d "$BUILD/classes" \
   android/src/com/mhamedshasho/aiteamroom/MainActivity.java
 
 echo "Dexing..."
