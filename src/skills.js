@@ -1,6 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { SKILLS_DATA } from "./skills-data.js";
 
 // Skills live in skills/<name>/SKILL.md with simple frontmatter:
@@ -11,7 +10,7 @@ import { SKILLS_DATA } from "./skills-data.js";
 // Add a folder like that and it appears in the room automatically.
 function defaultSkillsDir() {
   try {
-    return fileURLToPath(new URL("../skills", import.meta.url));
+    return new URL("../skills", import.meta.url).pathname;
   } catch {
     // Single-file .exe bundle: skills are embedded, folder may not exist.
     return join(process.cwd(), "skills");

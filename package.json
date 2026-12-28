@@ -1,5 +1,5 @@
 {
-  "description": "A room where Claude, ChatGPT, Gemini, and DeepSeek work together as a team through their normal web logins or direct API keys.",
+  "description": "A free room where Claude, ChatGPT, Gemini, and DeepSeek work together as a team through their normal web logins - no API keys.",
   "engines": {
     "node": ">=18"
   },
@@ -7,7 +7,6 @@
   "name": "ai-team-room",
   "private": true,
   "scripts": {
-    "api:client": "node examples/api-client.mjs",
     "demo": "node src/demo.js",
     "start": "node src/server.js",
     "test": "node --test",
@@ -15,7 +14,7 @@
     "build:apk": "bash scripts/build-apk.sh"
   },
   "type": "module",
-  "version": "0.12.0",
+  "version": "0.11.1",
   "devDependencies": {
     "@yao-pkg/pkg": "^6.27.0",
     "esbuild": "^0.28.2"

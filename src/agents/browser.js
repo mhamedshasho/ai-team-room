@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { ADAPTERS } from "./adapters.js";
 import { TEAM, agentById } from "../team.js";
@@ -45,25 +44,6 @@ async function launchContext(chromium, profileDir) {
   const attempts = [];
   if (process.env.CHROME_PATH) attempts.push({ executablePath: process.env.CHROME_PATH });
   if (process.env.BROWSER_CHANNEL) attempts.push({ channel: process.env.BROWSER_CHANNEL });
-  // On Linux/macOS there are no Edge/Chrome channels in playwright-core, so
-  // try the browsers usually already installed on the machine first.
-  const systemBrowsers =
-    process.platform === "darwin"
-      ? [
-          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-          "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-          "/Applications/Chromium.app/Contents/MacOS/Chromium",
-        ]
-      : [
-          "/usr/bin/chromium",
-          "/usr/bin/chromium-browser",
-          "/usr/bin/google-chrome",
-          "/usr/bin/microsoft-edge",
-          "/snap/bin/chromium",
-        ];
-  for (const executablePath of systemBrowsers) {
-    if (existsSync(executablePath)) attempts.push({ executablePath });
-  }
   attempts.push({ channel: "msedge" }, { channel: "chrome" }, {});
   let lastError;
   for (const attempt of attempts) {
@@ -132,7 +112,7 @@ export function createConnectionManager({
       navigate = true;
     }
     if (navigate) {
-      await page.goto(ADAPTERS[agent.id].url, { waitUntil: "domcontentloaded" }).catch(() => {});
+      await page.goto(ADAPTERS[agent.id].url, { waitUntil: "domcontentloaded", timeout: 20_000 }).catch(() => {});
     }
     return page;
   }
@@ -162,9 +142,9 @@ export function createConnectionManager({
   }
 
   async function checkAll() {
-    const results = [];
-    for (const agent of TEAM) results.push(await check(agent.id));
-    return results;
+    // Check all four at the same time so Start does not feel stuck.
+    await ensureContext();
+    return Promise.all(TEAM.map((agent) => check(agent.id)));
   }
 
   function connectionStatus() {

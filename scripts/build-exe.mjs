@@ -4,9 +4,8 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+const root = new URL("..", import.meta.url).pathname;
 const staging = join(root, "dist", "build-exe");
 const bundle = join(staging, "bundle.cjs");
 const output = join(root, "dist", "AI-Team-Room.exe");

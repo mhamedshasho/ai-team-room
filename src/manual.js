@@ -1,9 +1,9 @@
 import {
   DECISION_STEP,
+  FINAL_STEP,
   INITIAL_WORKFLOW,
   agentById,
   buildPrompt,
-  finalStepFor,
   parseDecision,
   reviseSteps,
 } from "./team.js";
@@ -22,7 +22,6 @@ export function createManualSession(task, memorySummary = "", { maxExtraRounds =
     skillText,
     maxExtraRounds: Math.max(0, Math.min(3, Math.floor(maxExtraRounds) || 0)),
     extraRounds: 0,
-    decision: null,
     queue: [...INITIAL_WORKFLOW, DECISION_STEP],
     transcript: [],
   };
@@ -68,12 +67,11 @@ export function submitManualReply(session, text) {
 
   if (next.kind === "decision") {
     const decision = parseDecision(message.text);
-    session.decision = decision;
     if (decision === "revise" && session.extraRounds < session.maxExtraRounds) {
       session.extraRounds += 1;
       session.queue.push(...reviseSteps(session.extraRounds));
     } else {
-      session.queue.push(finalStepFor(decision));
+      session.queue.push(FINAL_STEP);
     }
   }
 
@@ -88,7 +86,6 @@ export function submitManualReply(session, text) {
           transcript: session.transcript,
           final: following.final,
           extraRounds: session.extraRounds,
-          decision: session.decision,
         }
       : null,
   };

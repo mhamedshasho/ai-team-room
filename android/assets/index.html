@@ -378,9 +378,11 @@
   }
   $('run').onclick = () => {
     const task = $('task').value.trim();
-    if (!task) return alert('Please write a task first.');
+    if (!task) return alert('اكتب شو بدك أول شي يا مدير');
+    $('run').textContent = '⏳ الشباب عم يشتغلوا… تفرّج عليهم تحت';
     startSession(task);
-    if ($('mode').value === 'manual') showManual(); else runDemo();
+    if ($('mode').value === 'manual') { showManual(); $('manual').scrollIntoView({ behavior:'smooth', block:'center' }); }
+    else runDemo().finally(() => { $('run').textContent = '▶️ Start — يا شباب، اشتغلوا'; });
   };
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText($('prompt').value); }
